@@ -1,3 +1,6 @@
+# cnv-balancer-autoscaler
+Cloud Computing and Virtualization course project for 2026
+
 ## Nature@Cloud
 
 This project contains the following sub-projects:
