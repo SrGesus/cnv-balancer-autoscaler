@@ -5,6 +5,8 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
+import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
+
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -41,6 +43,8 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
      */
     @Override
     public void handle(HttpExchange he) throws IOException {
+        // TODO: Reset instrumentation info for this thread
+
         // Handling CORS.
         he.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
 
@@ -78,6 +82,8 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
             os.write(errorResponse.getBytes());
             os.close();
         }
+        // TODO: Send info to dynamo
+        ICount.printStatistics();
     }
 
     /**

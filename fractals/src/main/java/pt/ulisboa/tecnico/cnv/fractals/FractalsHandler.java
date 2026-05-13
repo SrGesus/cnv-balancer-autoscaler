@@ -30,7 +30,6 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             ImageIO.write(image, "png", baos);
             String base64Image = Base64.getEncoder().encodeToString(baos.toByteArray());
-            ICount.printStatistics();
             return String.format("data:image/png;base64,%s", base64Image);
         } catch (IOException e) {
             e.printStackTrace();
@@ -43,6 +42,8 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
      */
     @Override
     public void handle(HttpExchange he) throws IOException {
+        // TODO: Reset instrumentation info for this thread
+
         // Handling CORS.
         he.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
 
@@ -77,6 +78,8 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
             os.write(errorResponse.getBytes());
             os.close();
         }
+        // TODO: Send info to dynamo
+        ICount.printStatistics();
     }
 
     /**

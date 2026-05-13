@@ -16,6 +16,8 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
+import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
+
 import static pt.ulisboa.tecnico.cnv.dna.Dna.runDna;
 
 public class DnaHandler implements HttpHandler, RequestHandler<Map<String, String>, String> {
@@ -41,6 +43,8 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
      */
     @Override
     public void handle(HttpExchange he) throws IOException {
+        // TODO: Reset instrumentation info for this thread
+
         // Handling CORS.
         he.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
 
@@ -79,6 +83,8 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
             os.write(errorResponse.getBytes());
             os.close();
         }
+        // TODO: Send info to dynamo
+        ICount.printStatistics();
     }
 
     /**
