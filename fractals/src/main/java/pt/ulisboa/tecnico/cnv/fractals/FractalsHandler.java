@@ -42,7 +42,7 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
      */
     @Override
     public void handle(HttpExchange he) throws IOException {
-        // TODO: Reset instrumentation info for this thread
+        ICount.resetCount();
 
         // Handling CORS.
         he.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
