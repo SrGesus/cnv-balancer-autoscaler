@@ -14,5 +14,5 @@ scp -o StrictHostKeyChecking=no -i $AWS_EC2_SSH_KEYPAIR_PATH -r $DIR/../output/ 
 # ssh -o StrictHostKeyChecking=no -i $AWS_EC2_SSH_KEYPAIR_PATH ec2-user@$(cat instance.dns) $cmd
 
 # Setup web server to start on instance launch.
-cmd="echo -e \"#!/bin/bash\\njava -cp /home/ec2-user/webserver-1.0.0-SNAPSHOT-jar-with-dependencies.jar -Xbootclasspath/a:/home/ec2-user/JavassistWrapper-1.0-jar-with-dependencies.jar -javaagent:/home/ec2-user/webserver-1.0.0-SNAPSHOT-jar-with-dependencies.jar=ICount:pt.ulisboa.tecnico.cnv.fractals,pt.ulisboa.tecnico.cnv.grayscott,pt.ulisboa.tecnico.cnv.dna:output pt.ulisboa.tecnico.cnv.webserver.WebServer > /home/ec2-user/webserver.log\" | sudo tee /etc/rc.d/rc.local; sudo chmod +x /etc/rc.d/rc.local"
+cmd='echo -e "#!/usr/bin/env bash\njava -cp /home/ec2-user/webserver-1.0.0-SNAPSHOT-jar-with-dependencies.jar -Xbootclasspath/a:/home/ec2-user/JavassistWrapper-1.0-jar-with-dependencies.jar -javaagent:/home/ec2-user/webserver-1.0.0-SNAPSHOT-jar-with-dependencies.jar=ICount:pt.ulisboa.tecnico.cnv.fractals,pt.ulisboa.tecnico.cnv.grayscott,pt.ulisboa.tecnico.cnv.dna:output pt.ulisboa.tecnico.cnv.webserver.WebServer > /home/ec2-user/webserver.log" | sudo tee /etc/rc.d/rc.local; sudo chmod +x /etc/rc.d/rc.local'
 ssh -o StrictHostKeyChecking=no -i $AWS_EC2_SSH_KEYPAIR_PATH ec2-user@$(cat instance.dns) $cmd

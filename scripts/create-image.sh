@@ -2,6 +2,8 @@
 
 source config.sh
 
+set -e
+
 # Step 1: launch a vm instance.
 $DIR/launch-vm.sh
 
@@ -10,6 +12,10 @@ $DIR/install-vm.sh
 
 # Step 3: test VM instance.
 $DIR/test-vm.sh
+
+if [ -f "image.id" ]; then
+    $DIR/deregister-image.sh
+fi
 
 # Step 4: create VM image (AIM).
 aws ec2 create-image --instance-id $(cat instance.id) --name CNV-Image | jq -r .ImageId > image.id
@@ -22,3 +28,4 @@ echo "Waiting for image to be ready... done! \o/"
 
 # Step 6: terminate the vm instance.
 aws ec2 terminate-instances --instance-ids $(cat instance.id)
+rm instance.id instance.dns
