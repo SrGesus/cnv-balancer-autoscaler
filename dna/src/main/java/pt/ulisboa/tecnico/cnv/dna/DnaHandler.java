@@ -43,7 +43,6 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
      */
     @Override
     public void handle(HttpExchange he) throws IOException {
-        ICount.resetCount();
 
         // Handling CORS.
         he.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
@@ -58,6 +57,8 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
         URI requestedUri = he.getRequestURI();
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
+
+        ICount.resetCount("DNA", parameters);
 
         try {
             String seq1Param = URLDecoder.decode(parameters.getOrDefault("seq1", "seq1:ATGC"), StandardCharsets.UTF_8);

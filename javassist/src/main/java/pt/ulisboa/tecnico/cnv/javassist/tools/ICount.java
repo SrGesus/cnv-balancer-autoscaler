@@ -3,50 +3,85 @@ package pt.ulisboa.tecnico.cnv.javassist.tools;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import javassist.CannotCompileException;
 import javassist.CtBehavior;
+import javassist.bytecode.CodeAttribute;
+import javassist.bytecode.Opcode;
 
 public class ICount extends CodeDumper {
 
-    /**
-     * Number of executed basic blocks per thread.
-     */
-    private static Map<Long, Long> nblocks = new HashMap<>();
+    // List of JVM bytecode instructions considered memory instructions for this
+    // tool
+    private static final Set<Integer> MEMORY_OPCODES = Set.of(
+            // // Field access
+            Opcode.GETFIELD, Opcode.PUTFIELD, Opcode.GETSTATIC, Opcode.PUTSTATIC,
+            // Array access
+            Opcode.AALOAD, Opcode.AASTORE, Opcode.BALOAD, Opcode.BASTORE, Opcode.CALOAD, Opcode.CASTORE,
+            Opcode.DALOAD, Opcode.DASTORE, Opcode.FALOAD, Opcode.FASTORE, Opcode.IALOAD, Opcode.IASTORE,
+            Opcode.LALOAD, Opcode.LASTORE, Opcode.SALOAD, Opcode.SASTORE,
+            // Object creation
+            Opcode.NEW, Opcode.NEWARRAY, Opcode.ANEWARRAY, Opcode.MULTIANEWARRAY,
+            // Local variable access (stack operations)
+            Opcode.ALOAD, Opcode.ASTORE, Opcode.DLOAD, Opcode.DSTORE, Opcode.FLOAD, Opcode.FSTORE,
+            Opcode.ILOAD, Opcode.ISTORE, Opcode.LLOAD, Opcode.LSTORE);
 
-    /**
-     * Number of executed methods per thread.
-     */
-    private static Map<Long, Long> nmethods = new HashMap<>();
+    public static class Request {
+        String workload;
+        Map<String, String> params;
+        long nmethods = 0;
+        long nblocks = 0;
+        long ninsts = 0;
+        long ninsts_memory = 0;
 
-    /**
-     * Number of executed instructions per thread.
-     */
-    private static Map<Long, Long> ninsts = new HashMap<>();
+        Request(String workload, Map<String, String> params) {
+            this.workload = workload;
+            this.params = params;
+        }
+    }
+
+    private static Map<Long, Request> requestByThread = new HashMap<>();
 
     public ICount(List<String> packageNameList, String writeDestination) {
         super(packageNameList, writeDestination);
     }
 
-    public static void incBasicBlock(int position, int length) {
-        nblocks.merge(Thread.currentThread().getId(), 1L, (v, l) -> v + l);
-        ninsts.merge(Thread.currentThread().getId(), Long.valueOf(length), (v, l) -> v + l);
+    public static void incBasicBlock(int position, int length, int memory_insts) {
+        Request request = requestByThread.get(Thread.currentThread().getId());
+        if (request != null) {
+            request.nblocks++;
+            request.ninsts += length;
+            request.ninsts_memory += memory_insts;
+        }
     }
 
-    public static void resetCount() {
-        nmethods.put(Thread.currentThread().getId(), 0L);
-        nblocks.put(Thread.currentThread().getId(), 0L);
-        ninsts.put(Thread.currentThread().getId(), 0L);
+    public static void resetCount(String workload, Map<String, String> params) {
+        requestByThread.put(Thread.currentThread().getId(), new Request(workload, params));
     }
 
     public static void incBehavior(String name) {
-        nmethods.merge(Thread.currentThread().getId(), 1L, (v, l) -> v + l);
+        Request request = requestByThread.get(Thread.currentThread().getId());
+        if (request != null) {
+            request.nmethods++;
+        }
     }
 
     public static void printStatistics() {
-        System.out.println(String.format("[%s] Number of executed methods: %s", ICount.class.getSimpleName(), nmethods.get(Thread.currentThread().getId())));
-        System.out.println(String.format("[%s] Number of executed basic blocks: %s", ICount.class.getSimpleName(), nblocks.get(Thread.currentThread().getId())));
-        System.out.println(String.format("[%s] Number of executed instructions: %s", ICount.class.getSimpleName(), ninsts.get(Thread.currentThread().getId())));
+        Request request = requestByThread.get(Thread.currentThread().getId());
+        if (request != null) {
+            System.out.println(String.format("[%s] Finished Request: %s %s", ICount.class.getSimpleName(),
+                    request.workload, request.params));
+            System.out.println(String.format("[%s] Number of executed methods: %s", ICount.class.getSimpleName(),
+                    request.nmethods));
+            System.out.println(String.format("[%s] Number of executed basic blocks: %s", ICount.class.getSimpleName(),
+                    request.nblocks));
+            System.out.println(String.format("[%s] Number of executed instructions: %s", ICount.class.getSimpleName(),
+                    request.ninsts));
+            System.out.println(
+                    String.format("[%s] Number of executed memory instructions: %s", ICount.class.getSimpleName(),
+                            request.ninsts_memory));
+        }
     }
 
     @Override
@@ -62,7 +97,16 @@ public class ICount extends CodeDumper {
     @Override
     protected void transform(BasicBlock block) throws CannotCompileException {
         super.transform(block);
-        block.behavior.insertAt(block.line, String.format("%s.incBasicBlock(%s, %s);", ICount.class.getName(), block.getPosition(), block.getLength()));
+        int memory_insts = 0;
+        byte[] bytecode = block.behavior.getMethodInfo().getCodeAttribute().getCode();
+        for (int i = 0; i < block.getLength(); i++) {
+            int opcode = bytecode[block.position + i] & 0xFF;
+            if (MEMORY_OPCODES.contains(opcode)) {
+                memory_insts++;
+            }
+        }
+        block.behavior.insertAt(block.line, String.format("%s.incBasicBlock(%s, %s, %s);", ICount.class.getName(),
+                block.getPosition(), block.getLength(), memory_insts));
     }
 
 }

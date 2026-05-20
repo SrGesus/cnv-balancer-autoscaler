@@ -43,7 +43,6 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
      */
     @Override
     public void handle(HttpExchange he) throws IOException {
-        ICount.resetCount();
 
         // Handling CORS.
         he.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
@@ -59,6 +58,8 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
         URI requestedUri = he.getRequestURI();
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
+
+        ICount.resetCount("GrayScott", parameters);
 
         try {
             int size = Integer.parseInt(parameters.getOrDefault("size", "256"));

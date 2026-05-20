@@ -42,7 +42,6 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
      */
     @Override
     public void handle(HttpExchange he) throws IOException {
-        ICount.resetCount();
 
         // Handling CORS.
         he.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
@@ -58,6 +57,8 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
         URI requestedUri = he.getRequestURI();
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
+
+        ICount.resetCount("Fractals", parameters);
 
         try {
             int width = Integer.parseInt(parameters.getOrDefault("w", "800"));
