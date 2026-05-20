@@ -1,0 +1,4 @@
+# Secret variables
+config.sh
+*.id
+*.dns
