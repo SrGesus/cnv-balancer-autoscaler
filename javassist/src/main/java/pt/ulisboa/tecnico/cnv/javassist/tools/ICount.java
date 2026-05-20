@@ -29,24 +29,24 @@ public class ICount extends CodeDumper {
     }
 
     public static void incBasicBlock(int position, int length) {
-        nblocks.merge(Thread.currentThread().threadId(), 1L, (v, l) -> v + l);
-        ninsts.merge(Thread.currentThread().threadId(), Long.valueOf(length), (v, l) -> v + l);
+        nblocks.merge(Thread.currentThread().getId(), 1L, (v, l) -> v + l);
+        ninsts.merge(Thread.currentThread().getId(), Long.valueOf(length), (v, l) -> v + l);
     }
 
     public static void resetCount() {
-        nmethods.put(Thread.currentThread().threadId(), 0L);
-        nblocks.put(Thread.currentThread().threadId(), 0L);
-        ninsts.put(Thread.currentThread().threadId(), 0L);
+        nmethods.put(Thread.currentThread().getId(), 0L);
+        nblocks.put(Thread.currentThread().getId(), 0L);
+        ninsts.put(Thread.currentThread().getId(), 0L);
     }
 
     public static void incBehavior(String name) {
-        nmethods.merge(Thread.currentThread().threadId(), 1L, (v, l) -> v + l);
+        nmethods.merge(Thread.currentThread().getId(), 1L, (v, l) -> v + l);
     }
 
     public static void printStatistics() {
-        System.out.println(String.format("[%s] Number of executed methods: %s", ICount.class.getSimpleName(), nmethods.get(Thread.currentThread().threadId())));
-        System.out.println(String.format("[%s] Number of executed basic blocks: %s", ICount.class.getSimpleName(), nblocks.get(Thread.currentThread().threadId())));
-        System.out.println(String.format("[%s] Number of executed instructions: %s", ICount.class.getSimpleName(), ninsts.get(Thread.currentThread().threadId())));
+        System.out.println(String.format("[%s] Number of executed methods: %s", ICount.class.getSimpleName(), nmethods.get(Thread.currentThread().getId())));
+        System.out.println(String.format("[%s] Number of executed basic blocks: %s", ICount.class.getSimpleName(), nblocks.get(Thread.currentThread().getId())));
+        System.out.println(String.format("[%s] Number of executed instructions: %s", ICount.class.getSimpleName(), ninsts.get(Thread.currentThread().getId())));
     }
 
     @Override
