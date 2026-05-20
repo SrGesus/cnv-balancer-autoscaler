@@ -1,6 +1,8 @@
 package pt.ulisboa.tecnico.cnv.webserver;
 
 import java.io.IOException;
+import java.io.OutputStream;
+
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpExchange;
 import java.net.URI;
@@ -13,6 +15,7 @@ public class RootHandler implements HttpHandler {
     public void handle(HttpExchange he) throws IOException {
         // Handling CORS
         he.getResponseHeaders().add("Access-Control-Allow-Origin", "*");
+
         if (he.getRequestMethod().equalsIgnoreCase("OPTIONS")) {
             he.getResponseHeaders().add("Access-Control-Allow-Methods", "GET, OPTIONS");
             he.getResponseHeaders().add("Access-Control-Allow-Headers", "Content-Type,Authorization");
@@ -25,8 +28,13 @@ public class RootHandler implements HttpHandler {
         String query = requestedUri.getRawQuery();
         if (query == null)
             query = HELLO_MSG;
-        System.out.println(query);
+        else
+            query += "<br>";
+        System.out.println("Root got: " + query);
 
-        he.sendResponseHeaders(200, 0);
+        he.sendResponseHeaders(200, query.length());
+        OutputStream os = he.getResponseBody();
+        os.write(query.getBytes());
+        os.close();
     }
 }
