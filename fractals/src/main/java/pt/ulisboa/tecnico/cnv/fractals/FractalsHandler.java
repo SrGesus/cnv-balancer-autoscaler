@@ -5,7 +5,7 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
-import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
+import pt.ulisboa.tecnico.cnv.javassist.tools.*;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -58,7 +58,7 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
 
-        ICount.resetCount("Fractals", parameters);
+        ITime.resetCount("Fractals", parameters);
 
         try {
             int width = Integer.parseInt(parameters.getOrDefault("w", "800"));
@@ -80,7 +80,7 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
             os.close();
         }
         // TODO: Send info to dynamo
-        ICount.printStatistics();
+        ITime.printStatistics();
     }
 
     /**

@@ -5,7 +5,7 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
-import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
+import pt.ulisboa.tecnico.cnv.javassist.tools.*;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -59,7 +59,7 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
 
-        ICount.resetCount("GrayScott", parameters);
+        ICountAndTime.resetCount("GrayScott", parameters);
 
         try {
             int size = Integer.parseInt(parameters.getOrDefault("size", "256"));
@@ -84,7 +84,7 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
             os.close();
         }
         // TODO: Send info to dynamo
-        ICount.printStatistics();
+        ICountAndTime.printStatistics();
     }
 
     /**

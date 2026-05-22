@@ -16,7 +16,7 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
-import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
+import pt.ulisboa.tecnico.cnv.javassist.tools.*;
 
 import static pt.ulisboa.tecnico.cnv.dna.Dna.runDna;
 
@@ -58,7 +58,7 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
 
-        ICount.resetCount("DNA", parameters);
+        ITime.resetCount("DNA", parameters);
 
         try {
             String seq1Param = URLDecoder.decode(parameters.getOrDefault("seq1", "seq1:ATGC"), StandardCharsets.UTF_8);
@@ -85,7 +85,7 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
             os.close();
         }
         // TODO: Send info to dynamo
-        ICount.printStatistics();
+        ITime.printStatistics();
     }
 
     /**
