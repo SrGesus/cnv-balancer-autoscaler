@@ -31,3 +31,18 @@ cd scripts
 ./launch-deployment-template.sh
 ```
 
+## Architecture
+
+### Instrumentation
+
+We are collecting the original ICount variables as well as counting the number of instructions that fall within a certain set considered memory accesses.
+
+To allow handling many requests in different threads, these variables are a under a ThreadLocal object, these approach was chosen because it was measurably faster than having a HashMap from Thread id to record.
+
+After experimental verification, the instrumentation still had an unbearably high overhead on GrayScott workloads (execution time taking over 300% longer), this is due to GrayScott having a large number of calls to small functions, to remedy this we felt forced to not register the method calls where the method was under a certain CodeLength (30 instructions), this reduced the overhead to around 15% in GrayScott (around 1-2% in other workloads).
+
+### Autoscaling
+The deployment script available at [./scripts/launch-deployment-template.sh](./scripts/launch-deployment-template.sh) has an autoscaling policy that consists of two cloudwatch alarms that trigger a scale up when the group cpu utilization hits 50% for 60 seconds and a scale down when the group cpu utilization hits 25% for 60 seconds.
+
+The AWS Load Balancer is configured for http on port 80 serving the CNV-AutoScalingGroup.
+
