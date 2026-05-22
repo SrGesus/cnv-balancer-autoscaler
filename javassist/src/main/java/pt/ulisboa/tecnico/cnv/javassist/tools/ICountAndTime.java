@@ -58,14 +58,22 @@ public class ICountAndTime extends CodeDumper {
 
     @Override
     protected void transform(CtBehavior behavior) throws Exception {
-        behavior.addLocalVariable("__ICountReq", ClassPool.getDefault().get(ICountAndTime.Request.class.getName()));
-        behavior.insertBefore(
-                String.format("__ICountReq = (%s.Request)%s.%s.get();", ICountAndTime.class.getName(),
-                        ICountAndTime.class.getName(), "requestThreadLocal"));
+        // System.out.println(behavior.getMethodInfo().getCodeAttribute().getCodeLength());
+        if (behavior.getMethodInfo().getCodeAttribute().getCodeLength() > 30) {
+            behavior.addLocalVariable("__ICountReq", ClassPool.getDefault().get(ICountAndTime.Request.class.getName()));
+            behavior.insertBefore(
+                    String.format("__ICountReq = (%s.Request)%s.%s.get();", ICountAndTime.class.getName(),
+                            ICountAndTime.class.getName(), "requestThreadLocal"));
 
-        super.transform(behavior);
+            super.transform(behavior);
 
-        behavior.insertAfter("__ICountReq.incBehavior();");
+            behavior.insertAfter("__ICountReq.incBehavior();");
+        } else {
+            System.out.println(
+                    String.format("[%s] Skipping method %s with %s CodeLength", ICountAndTime.class.getSimpleName(),
+                            behavior.getName(),
+                            behavior.getMethodInfo().getCodeAttribute().getCodeLength()));
+        }
     }
 
     @Override

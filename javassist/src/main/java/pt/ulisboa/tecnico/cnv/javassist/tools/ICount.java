@@ -85,30 +85,6 @@ public class ICount extends CodeDumper {
         System.out.println(
                 String.format("[%s] Number of executed memory instructions: %s", ICount.class.getSimpleName(),
                         request.ninsts_memory));
-
-        File log = new File("../metrics-log");
-        try {
-            if (log.exists() == false) {
-                log.createNewFile();
-            }
-            PrintWriter out = new PrintWriter(new FileWriter(log, true));
-            out.append(String.format("[%s] Finished Request: %s %s", ICount.class.getSimpleName(),
-                    request.workload, request.params));
-            out.append(String.format("[%s] Number of executed methods: %s\n", ICount.class.getSimpleName(),
-                    request.nmethods));
-            out.append(String.format("[%s] Number of executed basic blocks: %s\n", ICount.class.getSimpleName(),
-                    request.nblocks));
-            out.append(String.format("[%s] Number of executed instructions: %s\n", ICount.class.getSimpleName(),
-                    request.ninsts));
-            out.append(
-                    String.format("[%s] Number of executed memory instructions: %s\n", ICount.class.getSimpleName(),
-                            request.ninsts_memory));
-            out.close();
-        } catch (IOException e) {
-            System.out.println("An error occurred while writing metrics to file.");
-            e.printStackTrace();
-        }
-
     }
 
     @Override
