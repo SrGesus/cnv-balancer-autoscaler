@@ -33,5 +33,56 @@ aws autoscaling create-auto-scaling-group \
   	--health-check-type ELB \
   	--health-check-grace-period 60 \
   	--min-size 1 \
-  	--max-size 1 \
+  	--max-size 3 \
   	--desired-capacity 1
+
+SCALE_UP_ARN=$(aws autoscaling put-scaling-policy \
+  --auto-scaling-group-name CNV-AutoScalingGroup \
+  --policy-name CNV-IncreaseGroupSize \
+  --scaling-adjustment 1 \
+  --adjustment-type ChangeInCapacity \
+  --cooldown 60 \
+  --query 'PolicyARN' \
+  --output text)
+
+# Create High CPU cloudwatch alarm
+aws cloudwatch put-metric-alarm \
+  --alarm-name CNV-HighCPUUtilization \
+  --alarm-description "Scale up when CPU > 50% for 60 seconds" \
+  --actions-enabled \
+  --alarm-actions "$SCALE_UP_ARN" \
+  --metric-name CPUUtilization \
+  --namespace AWS/EC2 \
+  --statistic Average \
+  --dimensions Name=AutoScalingGroupName,Value=CNV-AutoScalingGroup \
+  --period 60 \
+  --threshold 50 \
+  --comparison-operator GreaterThanThreshold \
+  --evaluation-periods 1 \
+  --datapoints-to-alarm 1
+
+
+SCALE_DOWN_ARN=$(aws autoscaling put-scaling-policy \
+  --auto-scaling-group-name CNV-AutoScalingGroup \
+  --policy-name CNV-DecreaseGroupSize \
+  --scaling-adjustment -1 \
+  --adjustment-type ChangeInCapacity \
+  --cooldown 60 \
+  --query 'PolicyARN' \
+  --output text)
+
+# Create Low CPU cloudwatch alarm
+aws cloudwatch put-metric-alarm \
+  --alarm-name CNV-LowCPUUtilization \
+  --alarm-description "Scale down when CPU < 25% for 60 seconds" \
+  --actions-enabled \
+  --alarm-actions "$SCALE_DOWN_ARN" \
+  --metric-name CPUUtilization \
+  --namespace AWS/EC2 \
+  --statistic Average \
+  --dimensions Name=AutoScalingGroupName,Value=CNV-AutoScalingGroup \
+  --period 60 \
+  --threshold 25 \
+  --comparison-operator LessThanThreshold \
+  --evaluation-periods 1 \
+  --datapoints-to-alarm 1
