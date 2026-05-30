@@ -3,19 +3,19 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    flake-utils.url = "github:numtide/flake-utils";
     vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
   };
 
-  outputs = { self, nixpkgs, vscode-extensions }: 
+  outputs = { self, nixpkgs, flake-utils, vscode-extensions }:
+    flake-utils.lib.eachDefaultSystem (system:
     let
-      system = "aarch64-darwin"; 
-      
       pkgs = import nixpkgs {
         inherit system;
         config.allowUnfree = true;
       };
 
-      marketplace = vscode-extensions.extensions.${system}.vscode-marketplace;
+      vscode-marketplace = vscode-extensions.extensions.${system}.vscode-marketplace;
 
       isolated-vscode = pkgs.vscode-with-extensions.override {
         vscodeExtensions = (with pkgs.vscode-extensions; [
@@ -26,12 +26,12 @@
           jnoortheen.nix-ide
           enkia.tokyo-night
         ]) ++ [
-          marketplace.drblury.protobuf-vsc
+          vscode-marketplace.drblury.protobuf-vsc
         ];
       };
     in
     {
-      devShells.${system}.default = pkgs.mkShell {
+      devShells.default = pkgs.mkShell {
         packages = with pkgs; [
           jdk21     
           maven      
@@ -50,5 +50,5 @@
           echo "💡 Type 'code .' to launch your isolated Java editor."
         '';
       };
-    };
+    });
 }
