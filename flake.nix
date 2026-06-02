@@ -1,5 +1,5 @@
 {
-  description = "Java Maven Development Environment";
+  description = "CNV Development Environment";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -7,48 +7,59 @@
     vscode-extensions.url = "github:nix-community/nix-vscode-extensions";
   };
 
-  outputs = { self, nixpkgs, flake-utils, vscode-extensions }:
-    flake-utils.lib.eachDefaultSystem (system:
-    let
-      pkgs = import nixpkgs {
-        inherit system;
-        config.allowUnfree = true;
-      };
-
-      vscode-marketplace = vscode-extensions.extensions.${system}.vscode-marketplace;
-
-      isolated-vscode = pkgs.vscode-with-extensions.override {
-        vscodeExtensions = (with pkgs.vscode-extensions; [
-          vscjava.vscode-java-pack
-          vscjava.vscode-maven
-          redhat.java
-          redhat.vscode-xml
-          jnoortheen.nix-ide
-          enkia.tokyo-night
-        ]) ++ [
-          vscode-marketplace.drblury.protobuf-vsc
-        ];
-      };
-    in
+  outputs =
     {
-      devShells.default = pkgs.mkShell {
-        packages = with pkgs; [
-          jdk21     
-          maven      
-          isolated-vscode 
-        ];
+      self,
+      nixpkgs,
+      flake-utils,
+      vscode-extensions,
+    }:
+    flake-utils.lib.eachDefaultSystem (
+      system:
+      let
+        pkgs = import nixpkgs {
+          inherit system;
+          config.allowUnfree = true;
+        };
 
-        JAVA_HOME = "${pkgs.jdk21}";
+        vscode-marketplace = vscode-extensions.extensions.${system}.vscode-marketplace;
 
-        shellHook = ''
-          echo "☕ Java Maven Dev Environment Active!"
-          echo "JDK: $(java --version | head -n 1)"
-          echo "Maven: $(mvn --version | head -n 1)"
-          echo "Protoc: $(protoc --version)"
-          
-          echo ""
-          echo "💡 Type 'code .' to launch your isolated Java editor."
-        '';
-      };
-    });
+        isolated-vscode = pkgs.vscode-with-extensions.override {
+          vscodeExtensions =
+            (with pkgs.vscode-extensions; [
+              vscjava.vscode-java-pack
+              vscjava.vscode-maven
+              redhat.java
+              redhat.vscode-xml
+              jnoortheen.nix-ide
+              vscodevim.vim
+              enkia.tokyo-night
+            ])
+            ++ [
+              vscode-marketplace.drblury.protobuf-vsc
+            ];
+        };
+      in
+      {
+        devShells.default = pkgs.mkShell {
+          packages = with pkgs; [
+            jdk11
+            maven
+            isolated-vscode
+          ];
+
+          JAVA_HOME = "${pkgs.jdk11}";
+
+          shellHook = ''
+            echo "☕ Java Maven Dev Environment Active!"
+            echo "JDK: $(java --version | head -n 1)"
+            echo "Maven: $(mvn --version | head -n 1)"
+            echo "Protoc: $(protoc --version)"
+
+            echo ""
+            echo "💡 Type 'code .' to launch your isolated Java editor."
+          '';
+        };
+      }
+    );
 }
