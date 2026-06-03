@@ -1,0 +1,13 @@
+package pt.ulisboa.tecnico.cnv.metrics;
+
+import java.util.Map;
+
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+
+public interface ParamsFactory<T extends Params> {
+    String workload();
+    // HTTP Request
+    T fromReq(Map<String, String> params);
+    // DDB Query
+    T fromDDB(Map<String, AttributeValue> params);
+}

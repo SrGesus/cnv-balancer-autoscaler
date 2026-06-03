@@ -3,7 +3,10 @@ package pt.ulisboa.tecnico.cnv.metrics;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAccessor;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider;
@@ -20,6 +23,8 @@ import software.amazon.awssdk.services.dynamodb.model.ListTablesRequest;
 import software.amazon.awssdk.services.dynamodb.model.ListTablesResponse;
 import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
 import software.amazon.awssdk.services.dynamodb.waiters.DynamoDbWaiter;
 
@@ -31,6 +36,7 @@ public class MetricsStorageSystem {
     public static final String METRICS = "metrics";
     public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSS'Z'")
             .withZone(ZoneOffset.UTC);
+    public static String lastAccess = FORMATTER.format(Instant.MIN);
 
     private static DynamoDbClient ddb = DynamoDbClient.builder()
             // This is for running DynamoDB locally
@@ -38,43 +44,7 @@ public class MetricsStorageSystem {
             .credentialsProvider(EnvironmentVariableCredentialsProvider.create())
             .build();
 
-    private static AttributeValue s(String str) {
-        return AttributeValue.builder().s(str).build();
-    }
-
-    private static AttributeValue n(Long l) {
-        return AttributeValue.builder().n(l.toString()).build();
-    }
-
-    private static AttributeValue m(Map<String, AttributeValue> map) {
-        return AttributeValue.builder().m(map).build();
-    }
-
-    public static Map<String, AttributeValue> metricToItem(Metric metric) {
-        // Partition Key is workload
-        AttributeValue key = s(metric.workload());
-        // Sort key is timestamp
-        AttributeValue sort = s(MetricsStorageSystem.FORMATTER.format(Instant.now()));
-        // Input Parameters value
-        Map<String, AttributeValue> params = new HashMap<>();
-        for (Map.Entry<String, String> val : metric.params().entrySet()) {
-            params.put(val.getKey(), s(val.getValue()));
-        }
-        // Metrics value
-        Map<String, AttributeValue> metrics = new HashMap<>();
-        for (Map.Entry<String, Long> val : metric.metrics().entrySet()) {
-            params.put(val.getKey(), n(val.getValue()));
-        }
-        Map<String, AttributeValue> item = Map.of(
-                MetricsStorageSystem.PARTITION_KEY, key,
-                MetricsStorageSystem.SORT_KEY, sort,
-                MetricsStorageSystem.PARAMS, m(params),
-                MetricsStorageSystem.METRICS, m(metrics));
-        item.put(MetricsStorageSystem.PARTITION_KEY, key);
-        return item;
-    }
-
-    public static void putMetric(Metric metric) {
+    public static void putMetric(JavassistMetric metric) {
         PutItemRequest request = PutItemRequest.builder()
                 .tableName(TABLE_NAME)
                 .item(metricToItem(metric))
@@ -86,6 +56,35 @@ public class MetricsStorageSystem {
         } catch (DynamoDbException e) {
             System.err.println("Error putting metric: " + e.getMessage());
         }
+    }
+
+    public static <T extends Params> List<StoredMetric<T>> queryRange(ParamsFactory<T> paramsFactory) {
+        QueryRequest request = QueryRequest.builder().tableName(TABLE_NAME)
+                .expressionAttributeValues(Map.of(
+                        ":partitionKey", s(paramsFactory.workload()),
+                        ":startDate", s(lastAccess)))
+                .keyConditionExpression(
+                        String.format("%s = :partitionKey AND %s > :startDate",
+                                PARTITION_KEY, SORT_KEY))
+                .build();
+        List<StoredMetric<T>> metrics = new ArrayList<>();
+        try {
+            QueryResponse response = ddb.query(request);
+            for (Map<String, AttributeValue> items : response.items()) {
+                metrics.add(new StoredMetric<>(
+                        paramsFactory.fromDDB(items.get(PARAMS).m()),
+                        items.get(METRICS).m()));
+            }
+            // Update the last access date
+            lastAccess = response
+                    .items()
+                    .get(response.items().size() - 1)
+                    .get(SORT_KEY)
+                    .s();
+        } catch (DynamoDbException e) {
+            System.err.println("Error querying metrics: " + e.getMessage());
+        }
+        return metrics;
     }
 
     public static void createTableIfNotExists() throws DynamoDbException {
@@ -144,5 +143,44 @@ public class MetricsStorageSystem {
         } finally {
             dbWaiter.close();
         }
+    }
+
+    private static AttributeValue s(String str) {
+        return AttributeValue.builder().s(str).build();
+    }
+
+    private static AttributeValue d(TemporalAccessor time) {
+        return AttributeValue.builder().s(FORMATTER.format(time)).build();
+    }
+
+    private static AttributeValue n(Long l) {
+        return AttributeValue.builder().n(l.toString()).build();
+    }
+
+    private static AttributeValue m(Map<String, AttributeValue> map) {
+        return AttributeValue.builder().m(map).build();
+    }
+
+    private static Map<String, AttributeValue> metricToItem(JavassistMetric metric) {
+        // Partition Key is workload
+        AttributeValue key = s(metric.workload());
+        // Sort key is timestamp
+        AttributeValue sort = d(Instant.now());
+        // Input Parameters value
+        Map<String, AttributeValue> params = new HashMap<>();
+        for (Map.Entry<String, String> val : metric.params().entrySet()) {
+            params.put(val.getKey(), s(val.getValue()));
+        }
+        // Metrics value
+        Map<String, AttributeValue> metrics = new HashMap<>();
+        for (Map.Entry<String, Long> val : metric.metrics().entrySet()) {
+            params.put(val.getKey(), n(val.getValue()));
+        }
+        // Item
+        return Map.of(
+                PARTITION_KEY, key,
+                SORT_KEY, sort,
+                PARAMS, m(params),
+                METRICS, m(metrics));
     }
 }
