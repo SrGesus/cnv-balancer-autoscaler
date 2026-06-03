@@ -8,6 +8,7 @@ import javassist.CannotCompileException;
 import javassist.ClassPool;
 import javassist.CtBehavior;
 import javassist.bytecode.Opcode;
+import pt.ulisboa.tecnico.cnv.metrics.JavassistMetric;
 
 public class ICount extends CodeDumper {
 
@@ -28,7 +29,7 @@ public class ICount extends CodeDumper {
     // Opcode.ILOAD, Opcode.ISTORE, Opcode.LLOAD, Opcode.LSTORE
     );
 
-    public static class Request {
+    public static class Request implements JavassistMetric {
         public final String workload;
         public final Map<String, String> params;
         public long nmethods = 0;
@@ -49,6 +50,26 @@ public class ICount extends CodeDumper {
 
         public void incBehavior() {
             nmethods++;
+        }
+
+        @Override
+        public String workload() {
+            return workload;
+        }
+
+        @Override
+        public Map<String, String> params() {
+            return params;
+        }
+
+        @Override
+        public Map<String, Long> metrics() {
+            return Map.of(
+                "nmethods", nmethods,
+                "nblocks", nblocks,
+                "ninsts", ninsts,
+                "ninsts_memory", ninsts_memory
+            );
         }
     }
 

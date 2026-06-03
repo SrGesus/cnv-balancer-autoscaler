@@ -20,6 +20,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 
 import pt.ulisboa.tecnico.cnv.javassist.tools.*;
+import pt.ulisboa.tecnico.cnv.metrics.MetricsStorageSystem;
 
 import static pt.ulisboa.tecnico.cnv.dna.Dna.runDna;
 
@@ -61,7 +62,7 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
 
-        ICount.resetCount("DNA", parameters);
+        MetricsStorageSystem.startMeasurement("dna", parameters);
 
         try {
             String seq1Param = URLDecoder.decode(parameters.getOrDefault("seq1", "seq1:ATGC"), StandardCharsets.UTF_8);
@@ -87,31 +88,8 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
             os.write(errorResponse.getBytes());
             os.close();
         }
-        // TODO: Send info to dynamo
-        ICount.printStatistics();
-        ICount.Request instrumentRequest = ICount.requestThreadLocal.get();
-        File log = new File("./metrics.log");
-        try {
-            if (log.exists() == false) {
-                log.createNewFile();
-            }
-            PrintWriter out = new PrintWriter(new FileWriter(log, true));
-            out.append(String.format("[%s] Finished Request: %s %s", ICount.class.getSimpleName(),
-                    instrumentRequest.workload, instrumentRequest.params));
-            out.append(String.format("[%s] Number of executed methods: %s\n", ICount.class.getSimpleName(),
-                    instrumentRequest.nmethods));
-            out.append(String.format("[%s] Number of executed basic blocks: %s\n", ICount.class.getSimpleName(),
-                    instrumentRequest.nblocks));
-            out.append(String.format("[%s] Number of executed instructions: %s\n", ICount.class.getSimpleName(),
-                    instrumentRequest.ninsts));
-            out.append(
-                    String.format("[%s] Number of executed memory instructions: %s\n", ICount.class.getSimpleName(),
-                            instrumentRequest.ninsts_memory));
-            out.close();
-        } catch (IOException e) {
-            System.out.println("An error occurred while writing metrics to file.");
-            e.printStackTrace();
-        }
+
+        MetricsStorageSystem.endMeasurement();
     }
 
     /**
