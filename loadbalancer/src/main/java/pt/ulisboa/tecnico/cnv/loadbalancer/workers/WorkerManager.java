@@ -32,9 +32,10 @@ public class WorkerManager {
 
     private final Double maxWorkerComplexity;
 
-    public WorkerManager() {
+    public WorkerManager(Double maxWorkerComplexity) {
+        this.maxWorkerComplexity = maxWorkerComplexity;
         if (AMI_ID == null) {
-            System.err.println("[%s]: AWS_AMI_ID env var is set to null, AutoScaler will not work without image id.");
+            System.err.println("[%s]: AWS_AMI_ID env var is missing, AutoScaler will not work without an image id.");
         }
     }
 
@@ -154,7 +155,12 @@ public class WorkerManager {
         }
     }
 
-    public static Worker leastComplexWorker(List<Worker> workers) {
+    /**
+     * Get least busy worker from a given list of workers
+     * @param workers to consider
+     * @return least busy worker, or null if workers is empty
+     */
+    public static Worker leastBusyWorker(List<Worker> workers) {
         if (workers == null || workers.isEmpty()) {
             return null;
         }
@@ -174,6 +180,14 @@ public class WorkerManager {
     }
 
     /**
+     * Get least busy ready worker
+     * @return least busy ready worker, or null if no worker is ready
+     */
+    public Worker leastBusyWorker() {
+        return leastBusyWorker(getReadyWorkers());
+    }
+
+    /**
      * Should probably be run periodically
      */
     public synchronized void scaleToDesired() {
@@ -190,7 +204,7 @@ public class WorkerManager {
         if (readyOrPendingWorkers.size() > desired) {
             // Drain least complex workers
             for (int i = 0; i < readyOrPendingWorkers.size() - desired; i++) {
-                Worker w = leastComplexWorker(readyOrPendingWorkers);
+                Worker w = leastBusyWorker(readyOrPendingWorkers);
                 readyOrPendingWorkers.remove(w);
                 w.setDraining();
             }
