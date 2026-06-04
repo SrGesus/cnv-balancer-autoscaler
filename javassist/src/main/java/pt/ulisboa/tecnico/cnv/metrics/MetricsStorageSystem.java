@@ -22,6 +22,8 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeDefinition;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.BatchWriteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.BatchWriteItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.CreateTableRequest;
 import software.amazon.awssdk.services.dynamodb.model.DescribeTableRequest;
 import software.amazon.awssdk.services.dynamodb.model.KeySchemaElement;
@@ -31,9 +33,11 @@ import software.amazon.awssdk.services.dynamodb.model.ListTablesResponse;
 import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemResponse;
+import software.amazon.awssdk.services.dynamodb.model.PutRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.ScalarAttributeType;
+import software.amazon.awssdk.services.dynamodb.model.WriteRequest;
 import software.amazon.awssdk.services.dynamodb.waiters.DynamoDbWaiter;
 
 public class MetricsStorageSystem {
@@ -53,9 +57,25 @@ public class MetricsStorageSystem {
             .credentialsProvider(EnvironmentVariableCredentialsProvider.create())
             .region(REGION)
             .build();
+    // STATE
+    private static final Integer MAX_BUFFER_SIZE = 5;
+    private static final List<WriteRequest> requestBuffer = new ArrayList<>(MAX_BUFFER_SIZE);
 
     public static void registerMetric(JavassistMetric metric) {
-        putMetric(metric);
+        WriteRequest request = WriteRequest.builder()
+                .putRequest(
+                        PutRequest.builder()
+                                .item(metricToItem(metric))
+                                .build())
+                .build();
+        synchronized (requestBuffer) {
+            requestBuffer.add(request);
+            System.err.println(String.format("[%s]: Got %d metrics out of %d in buffer...", MetricsStorageSystem.class.getSimpleName(), requestBuffer.size(), MAX_BUFFER_SIZE));
+            if (requestBuffer.size() >= MAX_BUFFER_SIZE) {
+                putMetrics(requestBuffer);
+                requestBuffer.clear();
+            }
+        }
     }
 
     public static void putMetric(JavassistMetric metric) {
@@ -67,9 +87,24 @@ public class MetricsStorageSystem {
         // Put the item into the table
         try {
             PutItemResponse response = ddb.putItem(request);
-            System.out.println("PutItemRequest " + response.responseMetadata().requestId() + " consumed: " + response.consumedCapacity());
+            System.out.println("PutItemRequest " + response.responseMetadata().requestId() + " consumed: "
+                    + response.consumedCapacity());
         } catch (SdkException e) {
             System.err.println("Error putting metric: " + e.getMessage());
+        }
+    }
+
+    public static void putMetrics(List<WriteRequest> metrics) {
+        BatchWriteItemRequest request = BatchWriteItemRequest.builder().requestItems(Map.of(
+                TABLE_NAME, metrics)).build();
+
+        try {
+            BatchWriteItemResponse response = ddb.batchWriteItem(request);
+            System.out.println("BatchWriteItemRequest " + response.responseMetadata().requestId() + " consumed: "
+                    + response.consumedCapacity());
+        } catch (SdkException e) {
+            System.err.println("Error batch writing metrics: " + e.getMessage());
+            // No error handling we're just not writing if it fails rn
         }
     }
 
@@ -87,7 +122,8 @@ public class MetricsStorageSystem {
         try {
             QueryResponse response = ddb.query(request);
             for (Map<String, AttributeValue> item : response.items()) {
-                System.out.println(String.format("Read %s metric @ %s", item.get(PARTITION_KEY).s(), item.get(SORT_KEY).s()));
+                System.out.println(
+                        String.format("Read %s metric @ %s", item.get(PARTITION_KEY).s(), item.get(SORT_KEY).s()));
                 metrics.add(new StoredMetric<>(
                         paramsFactory.fromDDB(item.get(PARAMS).m()),
                         item.get(METRICS).m()));
@@ -100,7 +136,8 @@ public class MetricsStorageSystem {
                         .get(SORT_KEY)
                         .s();
             } else {
-                System.out.println(String.format("[%s]: No new metrics available...", MetricsStorageSystem.class.getSimpleName()));
+                System.out.println(
+                        String.format("[%s]: No new metrics available...", MetricsStorageSystem.class.getSimpleName()));
             }
         } catch (SdkException e) {
             System.err.println("Error querying metrics: " + e.getMessage());
