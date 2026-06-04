@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
 import software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider;
@@ -48,7 +49,7 @@ public class MetricsStorageSystem {
     public static final String METRICS = "metrics_metrics";
     public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSS'Z'")
             .withZone(ZoneOffset.UTC);
-    public static String lastAccess = FORMATTER.format(LocalDateTime.MIN);
+    public static final Map<String, String> lastAccessByWorkload = new ConcurrentHashMap<>();
     public static final Region REGION = Region.US_EAST_1;
 
     private static DynamoDbClient ddb = DynamoDbClient.builder()
@@ -70,7 +71,8 @@ public class MetricsStorageSystem {
                 .build();
         synchronized (requestBuffer) {
             requestBuffer.add(request);
-            System.err.println(String.format("[%s]: Got %d metrics out of %d in buffer...", MetricsStorageSystem.class.getSimpleName(), requestBuffer.size(), MAX_BUFFER_SIZE));
+            System.err.println(String.format("[%s]: Got %d metrics out of %d in buffer...",
+                    MetricsStorageSystem.class.getSimpleName(), requestBuffer.size(), MAX_BUFFER_SIZE));
             if (requestBuffer.size() >= MAX_BUFFER_SIZE) {
                 putMetrics(requestBuffer);
                 requestBuffer.clear();
@@ -112,7 +114,9 @@ public class MetricsStorageSystem {
         QueryRequest request = QueryRequest.builder().tableName(TABLE_NAME)
                 .expressionAttributeValues(Map.of(
                         ":partitionKey", s(paramsFactory.workload()),
-                        ":startDate", s(lastAccess)))
+                        ":startDate",
+                        s(lastAccessByWorkload.getOrDefault(paramsFactory.workload(),
+                                FORMATTER.format(LocalDateTime.MIN)))))
                 .keyConditionExpression(
                         String.format("%s = :partitionKey AND %s > :startDate",
                                 PARTITION_KEY, SORT_KEY))
@@ -128,13 +132,14 @@ public class MetricsStorageSystem {
                         paramsFactory.fromDDB(item.get(PARAMS).m()),
                         item.get(METRICS).m()));
             }
-            // Update the last access date
+            // Update the last access date for this workload
             if (response.items().size() > 0) {
-                lastAccess = response
-                        .items()
-                        .get(response.items().size() - 1)
-                        .get(SORT_KEY)
-                        .s();
+                lastAccessByWorkload.put(
+                        paramsFactory.workload(), response
+                                .items()
+                                .get(response.items().size() - 1)
+                                .get(SORT_KEY)
+                                .s());
             } else {
                 System.out.println(
                         String.format("[%s]: No new metrics available...", MetricsStorageSystem.class.getSimpleName()));
