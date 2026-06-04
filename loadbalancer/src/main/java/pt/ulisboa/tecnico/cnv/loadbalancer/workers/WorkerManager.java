@@ -1,5 +1,7 @@
 package pt.ulisboa.tecnico.cnv.loadbalancer.workers;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 import pt.ulisboa.tecnico.cnv.loadbalancer.workers.WorkerManager.Worker.State;
@@ -34,8 +36,22 @@ public class WorkerManager {
         }
     }
 
+    public List<Worker> getAvailableWorkers() {
+        List<Worker> availableWorkers = new ArrayList<>(this.workers.size());
+
+        for (Worker w : workers.values()) {
+            if (w.getState() == Worker.State.READY) {
+                availableWorkers.add(w);
+            }
+        }
+        return availableWorkers;
+    }
+
     public static class Worker {
         private State state;
+
+        // TODO: Somehow keep track of pending requests and their complexity and progress
+        // so we can estimate totalComplexity in this worker
 
         public Worker(State state) {
             this.state = state;
@@ -43,18 +59,28 @@ public class WorkerManager {
 
         public static enum State {
             PENDING,
-            ACTIVE,
+            READY,
+            NOT_HEALTHY, // TODO: Differentiate between ready and not healthy
             DRAINING,
         }
 
+        public State getState() {
+            return this.state;
+        }
+
+        public Double complexity() {
+            // TODO: keep track of complexity in worker
+            return 0D;
+        }
+
         public void setRunning() {
-            if (state == State.PENDING) {
-                state = State.ACTIVE;
+            if (this.state == State.PENDING) {
+                this.state = State.READY;
             }
         }
 
         public void setPending() {
-            state = State.PENDING;
+            this.state = State.PENDING;
         }
     }
 
@@ -103,13 +129,16 @@ public class WorkerManager {
             }
     }
 
-
-    public void scaleUp() {
+    public void scaleToDesired() {
 
     }
 
-    public void scaleDown() {
+    public void scaleUp() {
+        desired += 1;
+    }
 
+    public void scaleDown() {
+        desired -=1;
     }
 
 }
