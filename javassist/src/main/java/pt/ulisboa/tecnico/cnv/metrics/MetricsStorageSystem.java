@@ -14,6 +14,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import pt.ulisboa.tecnico.cnv.javassist.tools.ICount;
 import software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider;
@@ -32,8 +35,6 @@ import software.amazon.awssdk.services.dynamodb.model.KeyType;
 import software.amazon.awssdk.services.dynamodb.model.ListTablesRequest;
 import software.amazon.awssdk.services.dynamodb.model.ListTablesResponse;
 import software.amazon.awssdk.services.dynamodb.model.ProvisionedThroughput;
-import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.PutItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.PutRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
@@ -59,8 +60,15 @@ public class MetricsStorageSystem {
             .region(REGION)
             .build();
     // STATE
-    private static final Integer MAX_BUFFER_SIZE = 5;
-    private static final List<WriteRequest> requestBuffer = new ArrayList<>(MAX_BUFFER_SIZE);
+    private static final Integer MAX_BATCH_SIZE = 5; // Number of measurements
+    private static final Integer BATCH_FREQUENCY = 5; // In seconds
+    private static final ScheduledExecutorService scheduledExecutor = Executors.newSingleThreadScheduledExecutor();
+    private static final List<WriteRequest> requestBuffer = new ArrayList<>(MAX_BATCH_SIZE);
+
+    public static void setupBatchTimer() {
+        scheduledExecutor.scheduleAtFixedRate(MetricsStorageSystem::clearBuffer, 10, BATCH_FREQUENCY, TimeUnit.SECONDS);
+        Runtime.getRuntime().addShutdownHook(new Thread(scheduledExecutor::shutdown));
+    }
 
     public static void registerMetric(JavassistMetric metric) {
         WriteRequest request = WriteRequest.builder()
@@ -72,27 +80,18 @@ public class MetricsStorageSystem {
         synchronized (requestBuffer) {
             requestBuffer.add(request);
             System.err.println(String.format("[%s]: Got %d metrics out of %d in buffer...",
-                    MetricsStorageSystem.class.getSimpleName(), requestBuffer.size(), MAX_BUFFER_SIZE));
-            if (requestBuffer.size() >= MAX_BUFFER_SIZE) {
-                putMetrics(requestBuffer);
-                requestBuffer.clear();
+                    MetricsStorageSystem.class.getSimpleName(), requestBuffer.size(), MAX_BATCH_SIZE));
+            if (requestBuffer.size() >= MAX_BATCH_SIZE) {
+                clearBuffer();
             }
         }
     }
 
-    public static void putMetric(JavassistMetric metric) {
-        PutItemRequest request = PutItemRequest.builder()
-                .tableName(TABLE_NAME)
-                .item(metricToItem(metric))
-                .build();
-
-        // Put the item into the table
-        try {
-            PutItemResponse response = ddb.putItem(request);
-            System.out.println("PutItemRequest " + response.responseMetadata().requestId() + " consumed: "
-                    + response.consumedCapacity());
-        } catch (SdkException e) {
-            System.err.println("Error putting metric: " + e.getMessage());
+    private static void clearBuffer() {
+        synchronized (requestBuffer) {
+            System.err.println(String.format("[%s] Clearing metrics buffer.", MetricsStorageSystem.class.getSimpleName()));
+            putMetrics(requestBuffer);
+            requestBuffer.clear();
         }
     }
 
