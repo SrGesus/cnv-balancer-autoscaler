@@ -12,6 +12,9 @@ public class DnaParams implements Params {
     private final Integer minLength;
     private final Boolean stopOnFirst;
 
+    private static final int FUZZY_BUCKET_SEQ_SIZE = 10;
+    private static final int FUZZY_BUCKET_MIN_LENGTH_SIZE = 10;
+
     DnaParams(String seq1, String seq2, Integer minLength, Boolean stopOnFirst) {
         this.seq1 = seq1;
         this.seq2 = seq2;
@@ -38,7 +41,30 @@ public class DnaParams implements Params {
                 seq1, seq2, minLength, stopOnFirst);
     }
 
-    public static Factory getFactory() { return Factory.instance; }
+    @Override
+    public float[] toFeatureVector() {
+        // We will encode the sequence size instead, it's much more efficient.
+        return new float[] {
+                ((float) seq1.length()),
+                ((float) seq2.length()),
+                minLength.floatValue(),
+                stopOnFirst ? 1.0f : 0.0f
+        };
+    }
+
+    @Override
+    public String toFuzzyCacheKey() {
+        int seq1Bucket = (seq1.length() / FUZZY_BUCKET_SEQ_SIZE) * FUZZY_BUCKET_SEQ_SIZE;
+        int seq2Bucket = (seq2.length() / FUZZY_BUCKET_SEQ_SIZE) * FUZZY_BUCKET_SEQ_SIZE;
+
+        int minLengthBucket = (minLength / FUZZY_BUCKET_MIN_LENGTH_SIZE) * FUZZY_BUCKET_MIN_LENGTH_SIZE;
+
+        return String.format("%s:%d|%d|%d|%b", workload(), seq1Bucket, seq2Bucket, minLengthBucket, stopOnFirst);
+    }
+
+    public static Factory getFactory() {
+        return Factory.instance;
+    }
 
     public static class Factory implements ParamsFactory<DnaParams> {
         private static final Factory instance = new Factory();

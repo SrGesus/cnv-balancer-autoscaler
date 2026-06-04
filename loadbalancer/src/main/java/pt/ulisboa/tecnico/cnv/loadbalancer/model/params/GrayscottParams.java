@@ -14,6 +14,9 @@ public class GrayscottParams implements Params {
     private final Boolean stopOnExtinction;
     private final String seedMode;
 
+    private static final int FUZZY_BUCKET_SZ_SIZE = 10;
+    private static final int FUZZY_BUCKET_ITERS_SIZE = 100;
+
     GrayscottParams(
             Integer size,
             Integer maxIterations,
@@ -57,7 +60,39 @@ public class GrayscottParams implements Params {
                 size, maxIterations, F, K, stopOnExtinction, seedMode);
     }
 
-    public static Factory getFactory() { return Factory.instance; }
+    @Override
+    public float[] toFeatureVector() {
+        float seedModeFloat = 0.0f; // Default to center
+        if ("ring".equalsIgnoreCase(seedMode))
+            seedModeFloat = 1.0f;
+        else if ("stripe".equalsIgnoreCase(seedMode))
+            seedModeFloat = 2.0f;
+
+        return new float[] {
+                size.floatValue(),
+                maxIterations.floatValue(),
+                F.floatValue(),
+                K.floatValue(),
+                stopOnExtinction ? 1.0f : 0.0f,
+                seedModeFloat
+        };
+    }
+
+    @Override
+    public String toFuzzyCacheKey() {
+        int sizeBucket = (size / FUZZY_BUCKET_SZ_SIZE) * FUZZY_BUCKET_SZ_SIZE;
+        int itersBucket = (maxIterations / FUZZY_BUCKET_ITERS_SIZE) * FUZZY_BUCKET_ITERS_SIZE;
+
+        String Fbucket = String.format("%.2f");
+        String Kbucket = String.format("%.2f");
+
+        return String.format("%s:%d|%d|%s|%s|%b|%s", workload(), sizeBucket, itersBucket, Fbucket, Kbucket,
+                stopOnExtinction, seedMode);
+    }
+
+    public static Factory getFactory() {
+        return Factory.instance;
+    }
 
     public static class Factory implements ParamsFactory<GrayscottParams> {
         private static final Factory instance = new Factory();
