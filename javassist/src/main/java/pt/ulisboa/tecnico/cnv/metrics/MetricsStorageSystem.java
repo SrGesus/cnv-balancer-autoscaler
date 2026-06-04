@@ -45,12 +45,13 @@ public class MetricsStorageSystem {
     public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSS'Z'")
             .withZone(ZoneOffset.UTC);
     public static String lastAccess = FORMATTER.format(LocalDateTime.MIN);
+    public static final Region REGION = Region.US_EAST_1;
 
     private static DynamoDbClient ddb = DynamoDbClient.builder()
             // This is for running DynamoDB locally
             // .endpointOverride(URI.create("http://localhost:8001"))
             .credentialsProvider(EnvironmentVariableCredentialsProvider.create())
-            .region(Region.US_EAST_1)
+            .region(REGION)
             .build();
 
     public static void registerMetric(JavassistMetric metric) {

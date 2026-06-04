@@ -1,7 +1,9 @@
-package pt.ulisboa.tecnico.cnv.metrics;
+package pt.ulisboa.tecnico.cnv.loadbalancer.model.params;
 
 import java.util.Map;
 
+import pt.ulisboa.tecnico.cnv.metrics.Params;
+import pt.ulisboa.tecnico.cnv.metrics.ParamsFactory;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 public class FractalsParams implements Params {
@@ -15,6 +17,13 @@ public class FractalsParams implements Params {
         this.iterations = iterations;
     }
 
+    FractalsParams(String width, String height, String iterations) throws NumberFormatException {
+        this(
+                Integer.valueOf(width),
+                Integer.valueOf(height),
+                Integer.valueOf(iterations));
+    }
+
     @Override
     public String workload() {
         return "fractals";
@@ -25,8 +34,10 @@ public class FractalsParams implements Params {
         return String.format("{\"w\": \"%d\", \"h\": \"%d\", \"iterations\": \"%d\"}", width, height, iterations);
     }
 
+    public static Factory getFactory() { return Factory.instance; }
+
     public static class Factory implements ParamsFactory<FractalsParams> {
-        public static final Factory instance = new Factory();
+        private static final Factory instance = new Factory();
 
         private Factory() {
         }
@@ -39,17 +50,17 @@ public class FractalsParams implements Params {
         @Override
         public FractalsParams fromReq(Map<String, String> params) throws NumberFormatException {
             return new FractalsParams(
-                    Integer.valueOf(params.getOrDefault("w", "800")),
-                    Integer.valueOf(params.getOrDefault("h", "600")),
-                    Integer.valueOf(params.getOrDefault("iterations", "100")));
+                    params.getOrDefault("w", "800"),
+                    params.getOrDefault("h", "600"),
+                    params.getOrDefault("iterations", "100"));
         }
 
         @Override
-        public FractalsParams fromDDB(Map<String, AttributeValue> params) throws NumberFormatException  {
+        public FractalsParams fromDDB(Map<String, AttributeValue> params) throws NumberFormatException {
             return new FractalsParams(
-                    Integer.valueOf(params.get("w").s()),
-                    Integer.valueOf(params.get("h").s()),
-                    Integer.valueOf(params.get("iterations").s()));
+                    params.get("w").s(),
+                    params.get("h").s(),
+                    params.get("iterations").s());
         }
     }
 }

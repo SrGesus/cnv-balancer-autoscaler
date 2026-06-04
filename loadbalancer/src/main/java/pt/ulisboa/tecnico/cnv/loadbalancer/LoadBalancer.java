@@ -7,7 +7,9 @@ import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-import pt.ulisboa.tecnico.cnv.metrics.FractalsParams;
+import pt.ulisboa.tecnico.cnv.loadbalancer.model.params.DnaParams;
+import pt.ulisboa.tecnico.cnv.loadbalancer.model.params.FractalsParams;
+import pt.ulisboa.tecnico.cnv.loadbalancer.model.params.GrayscottParams;
 import pt.ulisboa.tecnico.cnv.metrics.MetricsStorageSystem;
 
 import java.net.InetSocketAddress;
@@ -35,7 +37,7 @@ import software.amazon.awssdk.services.lambda.model.LambdaException;
 public class LoadBalancer {
     public static void main(String[] args) throws Exception {
         MetricsStorageSystem.createTableIfNotExists();
-        MetricsStorageSystem.queryRange(FractalsParams.Factory.instance);
+        MetricsStorageSystem.queryRange(FractalsParams.getFactory());
         HttpServer server = HttpServer.create(new InetSocketAddress(8000), 0);
         server.createContext("/", new LoadBalancerHandler());
         // server.setExecutor(null); // creates a default executor
@@ -147,38 +149,6 @@ public class LoadBalancer {
                     ));
         }
 
-        private String formatParametersFractals(String query) {
-            Map<String, String> parameters = queryToMap(query);
-            int width = Integer.parseInt(parameters.getOrDefault("w", "800"));
-            int height = Integer.parseInt(parameters.getOrDefault("h", "600"));
-            int iterations = Integer.parseInt(parameters.getOrDefault("iterations", "100"));
-            return String.format("{\"w\" : \"%d\", \"h\" : \"%d\", \"iterations\" : \"%d\"}", width, height, iterations);
-        }
-
-        private String formatParametersGrayScott(String query) {
-            Map<String, String> parameters = queryToMap(query);
-            int width = Integer.parseInt(parameters.getOrDefault("w", "800"));
-            int height = Integer.parseInt(parameters.getOrDefault("h", "600"));
-            int iterations = Integer.parseInt(parameters.getOrDefault("iterations", "100"));
-
-            int size = Integer.parseInt(parameters.getOrDefault("size", "256"));
-            int maxIterations = Integer.parseInt(parameters.getOrDefault("maxIterations", "5000"));
-            double F = Double.parseDouble(parameters.getOrDefault("f", "0.030"));
-            double K = Double.parseDouble(parameters.getOrDefault("k", "0.062"));
-            boolean stopOnExtinction = Boolean.parseBoolean(parameters.getOrDefault("stopOnExtinction", "false"));
-            String seedMode = parameters.getOrDefault("seedMode", "center");
-            return String.format("{\"size\" : \"%d\", \"maxIterations\" : \"%d\", \"f\" : \"%f\", \"k\" : \"%f\", \"stopOnExtinction\" : \"%b\", \"seedMode\" : \"%s\"}", width, height, iterations, size, maxIterations, F, K, stopOnExtinction, seedMode);
-        }
-
-        private String formatParametersDna(String query) {
-            Map<String, String> parameters = queryToMap(query);
-            String seq1Param = parameters.getOrDefault("seq1", "seq1:ATGC");
-            String seq2Param = parameters.getOrDefault("seq2", "seq2:ATGC");
-            String minLengthParam = parameters.getOrDefault("minLength", "1");
-            boolean stopOnFirst = Boolean.parseBoolean(parameters.getOrDefault("stopOnFirst", "false"));
-            return String.format("{\"seq1\" : \"%s\", \"seq2\" : \"%s\", \"minLength\" : \"%s\", \"stopOnFirst\" : \"%b\"}", seq1Param, seq2Param, minLengthParam, stopOnFirst);
-        }
-
         private void invokeLambda(HttpExchange he) {
             String path = he.getRequestURI().getPath();
             String query = he.getRequestURI().getRawQuery();
@@ -188,11 +158,11 @@ public class LoadBalancer {
             try {
                 String json;
                 if (path.contains("fractals")) {
-                    json = formatParametersFractals(query);
+                    json = FractalsParams.getFactory().fromReq(queryToMap(query)).toJson();
                 } else if (path.contains("grayscott")) {
-                    json = formatParametersGrayScott(query);
+                    json = GrayscottParams.getFactory().fromReq(queryToMap(query)).toJson();
                 } else if (path.contains("dna")) {
-                    json = formatParametersDna(query);
+                    json = DnaParams.getFactory().fromReq(queryToMap(query)).toJson();
                 } else {
                     json = "{}"; // Default empty JSON for unknown paths
                 }
