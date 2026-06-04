@@ -16,6 +16,7 @@ import software.amazon.awssdk.services.ec2.model.InstanceStateName;
 import software.amazon.awssdk.services.ec2.model.Reservation;
 import software.amazon.awssdk.services.ec2.model.RunInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.RunInstancesResponse;
+import software.amazon.awssdk.services.ec2.model.TerminateInstancesRequest;
 
 public class WorkerManager {
     private Ec2Client ec2Client = Ec2Client
@@ -53,12 +54,19 @@ public class WorkerManager {
         return readyWorkers;
     }
 
+    public Double getMaxWorkerComplexity() {
+        return maxWorkerComplexity;
+    }
+
     public static class Worker {
         private State state;
 
         // TODO: Somehow keep track of pending requests and their complexity and
         // progress
         // so we can estimate totalComplexity in this worker
+
+        // keep track of complexity routed to lambda for cost estimation
+        private double lambdaRoutedComplexity = 0D;
 
         public Worker(State state) {
             this.state = state;
@@ -102,6 +110,14 @@ public class WorkerManager {
 
         public boolean isPending() {
             return this.state == State.PENDING;
+        }
+
+        public void addLambdaRoutedComplexity(double complexity) {
+            this.lambdaRoutedComplexity += complexity;
+        }
+
+        public double getLambdaRoutedComplexity() {
+            return this.lambdaRoutedComplexity;
         }
     }
 
@@ -261,6 +277,46 @@ public class WorkerManager {
                     break;
             }
         }
+    }
+
+    /**
+     * Lets safely terminate drained workers that have no active requests. Run periodically.
+     */
+    public synchronized void terminateDrainedWorkers() {
+        List<String> instancesToTerminate = new ArrayList<>();
+        
+        for (String instanceId : workers.keySet()) {
+            Worker w = workers.get(instanceId);
+            // Only terminate if DRAINING and no active requests (complexity == 0)
+            if (w.isDraining() && w.getComplexity() == 0D) {
+                instancesToTerminate.add(instanceId);
+                workers.remove(instanceId);
+            }
+        }
+
+        if (!instancesToTerminate.isEmpty()) {
+            TerminateInstancesRequest terminateRequest = TerminateInstancesRequest.builder()
+                    .instanceIds(instancesToTerminate)
+                    .build();
+            ec2Client.terminateInstances(terminateRequest);
+            System.out.println("Safely terminated drained instances: " + instancesToTerminate);
+        }
+    }
+
+    public double getTotalComplexity() {
+        double totalComplexity = 0D;
+        for (Worker w : workers.values()) {
+            totalComplexity += w.getComplexity();
+        }
+        return totalComplexity;
+    }
+
+    public double getLambdaRoutedComplexity() {
+        double totalComplexity = 0D;
+        for (Worker w : workers.values()) {
+            totalComplexity += w.getLambdaRoutedComplexity();
+        }
+        return totalComplexity;
     }
 
     public synchronized void scaleUp() {
