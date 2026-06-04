@@ -1,9 +1,9 @@
 package pt.ulisboa.tecnico.cnv.metrics;
 
 import java.io.File;
-import java.io.PrintWriter;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -38,10 +38,10 @@ import software.amazon.awssdk.services.dynamodb.waiters.DynamoDbWaiter;
 
 public class MetricsStorageSystem {
     public static final String TABLE_NAME = "metrics";
-    public static final String PARTITION_KEY = "workload";
-    public static final String SORT_KEY = "timestamp";
-    public static final String PARAMS = "params";
-    public static final String METRICS = "metrics";
+    public static final String PARTITION_KEY = "metrics_workload";
+    public static final String SORT_KEY = "metrics_timestamp";
+    public static final String PARAMS = "metrics_params";
+    public static final String METRICS = "metrics_metrics";
     public static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSSSSSSS'Z'")
             .withZone(ZoneOffset.UTC);
     public static String lastAccess = FORMATTER.format(LocalDateTime.MIN);
@@ -66,7 +66,7 @@ public class MetricsStorageSystem {
         // Put the item into the table
         try {
             PutItemResponse response = ddb.putItem(request);
-            System.out.println("PutItemRequest consumed: " + response.consumedCapacity());
+            System.out.println("PutItemRequest " + response.responseMetadata().requestId() + " consumed: " + response.consumedCapacity());
         } catch (SdkException e) {
             System.err.println("Error putting metric: " + e.getMessage());
         }
@@ -80,21 +80,27 @@ public class MetricsStorageSystem {
                 .keyConditionExpression(
                         String.format("%s = :partitionKey AND %s > :startDate",
                                 PARTITION_KEY, SORT_KEY))
+                .limit(100)
                 .build();
         List<StoredMetric<T>> metrics = new ArrayList<>();
         try {
             QueryResponse response = ddb.query(request);
-            for (Map<String, AttributeValue> items : response.items()) {
+            for (Map<String, AttributeValue> item : response.items()) {
+                System.out.println(String.format("Read %s metric @ %s", item.get(PARTITION_KEY).s(), item.get(SORT_KEY).s()));
                 metrics.add(new StoredMetric<>(
-                        paramsFactory.fromDDB(items.get(PARAMS).m()),
-                        items.get(METRICS).m()));
+                        paramsFactory.fromDDB(item.get(PARAMS).m()),
+                        item.get(METRICS).m()));
             }
             // Update the last access date
-            lastAccess = response
-                    .items()
-                    .get(response.items().size() - 1)
-                    .get(SORT_KEY)
-                    .s();
+            if (response.items().size() > 0) {
+                lastAccess = response
+                        .items()
+                        .get(response.items().size() - 1)
+                        .get(SORT_KEY)
+                        .s();
+            } else {
+                System.out.println(String.format("[%s]: No new metrics available...", MetricsStorageSystem.class.getSimpleName()));
+            }
         } catch (SdkException e) {
             System.err.println("Error querying metrics: " + e.getMessage());
         }
