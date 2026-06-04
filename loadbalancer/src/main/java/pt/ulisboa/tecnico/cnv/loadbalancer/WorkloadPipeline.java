@@ -8,7 +8,6 @@ import ml.dmlc.xgboost4j.java.XGBoost;
 import ml.dmlc.xgboost4j.java.XGBoostError;
 import pt.ulisboa.tecnico.cnv.metrics.Params;
 
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -20,13 +19,13 @@ public class WorkloadPipeline {
     // the model
     private final AtomicReference<Booster> activeModel;
 
-    public WorkloadPipeline(String workloadId, String initialModelPath, long cacheMaxSize, long cacheEvictMinutes)
+    public WorkloadPipeline(String workloadId, String initialModelPath)
             throws XGBoostError {
         this.workloadId = workloadId;
 
         this.similarityCache = Caffeine.newBuilder()
-                .maximumSize(cacheMaxSize)
-                .expireAfterWrite(cacheEvictMinutes, TimeUnit.MINUTES)
+                .maximumSize(128)
+                .expireAfterWrite(15, TimeUnit.MINUTES)
                 .build();
 
         // Load the initial pre-trained model
