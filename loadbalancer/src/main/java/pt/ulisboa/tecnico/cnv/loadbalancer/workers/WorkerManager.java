@@ -14,6 +14,8 @@ import software.amazon.awssdk.services.ec2.model.Filter;
 import software.amazon.awssdk.services.ec2.model.Instance;
 import software.amazon.awssdk.services.ec2.model.InstanceStateName;
 import software.amazon.awssdk.services.ec2.model.Reservation;
+import software.amazon.awssdk.services.ec2.model.RunInstancesRequest;
+import software.amazon.awssdk.services.ec2.model.RunInstancesResponse;
 
 public class WorkerManager {
     private Ec2Client ec2Client = Ec2Client
@@ -35,7 +37,8 @@ public class WorkerManager {
     public WorkerManager(Double maxWorkerComplexity) {
         this.maxWorkerComplexity = maxWorkerComplexity;
         if (AMI_ID == null) {
-            System.err.println("[%s]: AWS_AMI_ID env var is missing, AutoScaler will not work without an image id.");
+            System.err.println(
+                    "[%s]: AWS_AMI_ID env var is missing, WorkerManager will not work properly without an image id.");
         }
     }
 
@@ -157,10 +160,11 @@ public class WorkerManager {
 
     /**
      * Get least busy worker from a given list of workers
+     * 
      * @param workers to consider
      * @return least busy worker, or null if workers is empty
      */
-    public static Worker leastBusyWorker(List<Worker> workers) {
+    public static Worker getLeastBusyWorkerFromList(List<Worker> workers) {
         if (workers == null || workers.isEmpty()) {
             return null;
         }
@@ -181,10 +185,11 @@ public class WorkerManager {
 
     /**
      * Get least busy ready worker
+     * 
      * @return least busy ready worker, or null if no worker is ready
      */
-    public Worker leastBusyWorker() {
-        return leastBusyWorker(getReadyWorkers());
+    public Worker getLeastBusyWorker() {
+        return getLeastBusyWorkerFromList(getReadyWorkers());
     }
 
     /**
@@ -204,7 +209,7 @@ public class WorkerManager {
         if (readyOrPendingWorkers.size() > desired) {
             // Drain least complex workers
             for (int i = 0; i < readyOrPendingWorkers.size() - desired; i++) {
-                Worker w = leastBusyWorker(readyOrPendingWorkers);
+                Worker w = getLeastBusyWorkerFromList(readyOrPendingWorkers);
                 readyOrPendingWorkers.remove(w);
                 w.setDraining();
             }
@@ -216,8 +221,45 @@ public class WorkerManager {
                 readyOrPendingWorkers.add(w);
                 w.setActive();
             }
-            // Start new workers
-            // TODO
+            Integer missing = readyOrPendingWorkers.size() - desired;
+            if (missing > 0) {
+                // Start new workers
+                createNewWorkers(readyOrPendingWorkers.size() - desired);
+            }
+        }
+    }
+
+    private synchronized void createNewWorkers(Integer count) {
+        RunInstancesRequest runInstancesRequest = RunInstancesRequest.builder()
+                .imageId(AMI_ID)
+                .instanceType(INSTANCE_TYPE)
+                .minCount(count)
+                .maxCount(count)
+                .keyName(KEYPAIR_NAME)
+                .securityGroupIds(SECURITY_GROUP)
+                .build();
+        RunInstancesResponse runInstancesResponse = ec2Client.runInstances(runInstancesRequest);
+        for (Instance instance : runInstancesResponse.instances()) {
+            switch (instance.state().name()) {
+                case PENDING:
+                    // This is what is expected
+                    workers.put(instance.instanceId(), new Worker(Worker.State.PENDING));
+                    break;
+                case RUNNING:
+                    // Ok so it's already running?
+                    workers.put(instance.instanceId(), new Worker(Worker.State.READY));
+                    break;
+                case SHUTTING_DOWN:
+                case STOPPED:
+                case STOPPING:
+                case TERMINATED:
+                default:
+                    // Unexpected, let's say it's pending?
+                    workers.put(instance.instanceId(), new Worker(Worker.State.PENDING));
+                    System.err.println(String.format("[%s] UNEXPECTED STATE FROM CREATED WORKER: %s",
+                            WorkerManager.class.getSimpleName(), instance.state().nameAsString()));
+                    break;
+            }
         }
     }
 
