@@ -40,9 +40,9 @@ public class AutoScaler {
             double cLambda = getLambdaCost();
             double cEc2 = getVMCost();
 
-            double totalComplexity = workerManager.getTotalComplexity();
+            long totalComplexity = workerManager.getTotalComplexity();
 
-            double v = workerManager.getMaxWorkerComplexity();
+            long v = workerManager.getMaxWorkerComplexity();
             int n = workerManager.getDesired();
 
             if (cLambda > cEc2) {

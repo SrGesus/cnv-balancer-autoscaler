@@ -349,7 +349,7 @@ public class WorkerManager {
         for (String instanceId : workers.keySet()) {
             Worker w = workers.get(instanceId);
             // Only terminate if DRAINING and no active requests (complexity == 0)
-            if (w.isDraining() && w.getComplexity() == 0D) {
+            if (w.isDraining() && w.getComplexity() == 0L) {
                 instancesToTerminate.add(instanceId);
                 workers.remove(instanceId);
             }
@@ -364,12 +364,12 @@ public class WorkerManager {
         }
     }
 
-    public double getTotalComplexity() {
-        double totalComplexity = 0D;
+    public long getTotalComplexity() {
+        long totalComplexity = 0L;
         for (Worker w : workers.values()) {
             totalComplexity += w.getComplexity();
         }
-        return totalComplexity;
+        return totalComplexity + lambdaRoutedComplexity;
     }
 
     public synchronized void scaleUp() {
