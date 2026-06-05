@@ -297,6 +297,8 @@ public class WorkerManager {
                 createNewWorkers(missing);
             }
         }
+        // Terminate drained workers with no requests
+        terminateDrainedWorkers();
     }
 
     private synchronized void createNewWorkers(Integer count) {
