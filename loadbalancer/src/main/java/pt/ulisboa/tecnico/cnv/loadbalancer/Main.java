@@ -21,7 +21,7 @@ public class Main {
         RetrainingManager retrainMgr = new RetrainingManager();
         retrainMgr.startScheduling(pipelines);
 
-        WorkerManager workerManager = new WorkerManager(200_000_000L);
+        WorkerManager workerManager = new WorkerManager(10_000_000L);
         HealthChecker healthChecker = new HealthChecker(workerManager);
 
         LoadBalancer loadBalancer = new LoadBalancer(pipelines, workerManager);
