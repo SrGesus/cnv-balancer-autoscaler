@@ -13,9 +13,9 @@ public class Main {
         MetricsStorageSystem.createTableIfNotExists();
 
         Map<String, WorkloadPipeline> pipelines = Map.of(
-                "fractals", new WorkloadPipeline("fractals", "/models/fractals_baseline.bin"),
-                "grayscott", new WorkloadPipeline("grayscott", "/models/grayscott_baseline.bin"),
-                "dna", new WorkloadPipeline("dna", "/models/dna_baseline.bin"));
+                "fractals", new WorkloadPipeline("fractals", "./models/fractals_baseline.bin"),
+                "grayscott", new WorkloadPipeline("grayscott", "./models/grayscott_baseline.bin"),
+                "dna", new WorkloadPipeline("dna", "./models/dna_baseline.bin"));
 
         RetrainingManager retrainMgr = new RetrainingManager();
         retrainMgr.startScheduling(pipelines);
