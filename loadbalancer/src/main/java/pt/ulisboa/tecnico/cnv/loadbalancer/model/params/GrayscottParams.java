@@ -83,8 +83,8 @@ public class GrayscottParams implements Params {
         int sizeBucket = (size / FUZZY_BUCKET_SZ_SIZE) * FUZZY_BUCKET_SZ_SIZE;
         int itersBucket = (maxIterations / FUZZY_BUCKET_ITERS_SIZE) * FUZZY_BUCKET_ITERS_SIZE;
 
-        String Fbucket = String.format("%.2f");
-        String Kbucket = String.format("%.2f");
+        String Fbucket = String.format("%.2f", F);
+        String Kbucket = String.format("%.2f", K);
 
         return String.format("%s:%d|%d|%s|%s|%b|%s", workload(), sizeBucket, itersBucket, Fbucket, Kbucket,
                 stopOnExtinction, seedMode);
