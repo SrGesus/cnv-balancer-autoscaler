@@ -134,10 +134,6 @@ async def run_random(workloads: List[Workload], total_requests: int, base_url: s
         
     await execute_and_save(request_queue, workloads, base_url)
 
-# --- Dummy variables to make the script run based on your snippet ---
-humanHBB = chimpHBB = sars10k = humanmc10k = "seq_dummy_1"
-pneumonia20k = salmonela20k = salmonela25k = ecoli25k = "seq_dummy_2"
-
 async def main():
     # Define workloads with both exhaustive grids and random bounds
     defined_workloads = [
