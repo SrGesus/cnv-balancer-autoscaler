@@ -1,8 +1,10 @@
 package pt.ulisboa.tecnico.cnv.loadbalancer.workers;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 import pt.ulisboa.tecnico.cnv.loadbalancer.workers.WorkerManager.Worker.State;
 import pt.ulisboa.tecnico.cnv.metrics.MetricsStorageSystem;
@@ -75,7 +77,7 @@ public class WorkerManager {
     public List<Worker> getHealthyWorkers() {
         return workers.values().stream()
                 .filter(w -> w.isReady())
-                .toList();
+                .collect(Collectors.toList());
     }
 
     public static class Worker {

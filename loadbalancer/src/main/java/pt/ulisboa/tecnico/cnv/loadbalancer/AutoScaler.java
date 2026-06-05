@@ -31,25 +31,30 @@ public class AutoScaler {
     }
 
     public void setupBatchTimer() {
-        scheduledExecutor.scheduleAtFixedRate(() -> this.scale(), 10, SCALE_FREQUENCY, TimeUnit.SECONDS);
+        scheduledExecutor.scheduleAtFixedRate(this::scale, 10, SCALE_FREQUENCY, TimeUnit.SECONDS);
         Runtime.getRuntime().addShutdownHook(new Thread(scheduledExecutor::shutdown));
     }
 
     public void scale() {
-        double cLambda = getLambdaCost();
-        double cEc2 = getVMCost();
+        try {
+            double cLambda = getLambdaCost();
+            double cEc2 = getVMCost();
 
-        double totalComplexity = workerManager.getTotalComplexity();
+            double totalComplexity = workerManager.getTotalComplexity();
 
-        double v = workerManager.getMaxWorkerComplexity();
-        int n = workerManager.getDesired();
+            double v = workerManager.getMaxWorkerComplexity();
+            int n = workerManager.getDesired();
 
-        if (cLambda > cEc2) {
-            workerManager.scaleUp();
-        } else if (totalComplexity > v * (n - 1)) {
-            workerManager.scaleDown();
-        } else {
-            workerManager.scaleToDesired();
+            if (cLambda > cEc2) {
+                workerManager.scaleUp();
+            } else if (totalComplexity > v * (n - 1)) {
+                workerManager.scaleDown();
+            } else {
+                workerManager.scaleToDesired();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            throw e;
         }
     }
 
