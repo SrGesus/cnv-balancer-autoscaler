@@ -45,6 +45,10 @@ public class WorkerManager {
         }
     }
 
+    public Integer getDesired() {
+        return desired;
+    }
+
     public List<Worker> getReadyWorkers() {
         List<Worker> readyWorkers = new ArrayList<>(this.workers.size());
 
@@ -176,6 +180,7 @@ public class WorkerManager {
                     case TERMINATED:
                         // If stopped or stopping or terminating remove from list
                         workers.remove(instanceId);
+                        System.out.println(String.format("[%s]: Worker %s is %s", WorkerManager.class.getSimpleName(), instance.privateDnsName(), instanceState.name()));
                         break;
                     // Unknown
                     default:
@@ -240,7 +245,9 @@ public class WorkerManager {
                 readyOrPendingWorkers.add(w);
             }
         }
+        System.out.println(String.format("[%s]: Desired is %d, readyOrPending workers are %d, draining workers are %d!", WorkerManager.class.getSimpleName(), desired, readyOrPendingWorkers.size(), drainingWorkers.size()));
         if (readyOrPendingWorkers.size() > desired) {
+            System.out.println(String.format("[%s]: Marking %d workers as draining...", WorkerManager.class.getSimpleName(), readyOrPendingWorkers.size() - desired));
             // Drain least complex workers
             for (int i = 0; i < readyOrPendingWorkers.size() - desired; i++) {
                 Worker w = getLeastBusyWorkerFromList(readyOrPendingWorkers);
@@ -249,16 +256,18 @@ public class WorkerManager {
             }
         } else if (readyOrPendingWorkers.size() < desired) {
             // Unretire draining workers
+            System.out.println(String.format("[%s]: Unretiring %d draining workers...", WorkerManager.class.getSimpleName(), Math.min(drainingWorkers.size(), desired - readyOrPendingWorkers.size())));
             for (Worker w : drainingWorkers) {
                 if (readyOrPendingWorkers.size() >= desired)
                     break;
                 readyOrPendingWorkers.add(w);
                 w.setActive();
             }
-            Integer missing = readyOrPendingWorkers.size() - desired;
+            Integer missing = desired - readyOrPendingWorkers.size();
             if (missing > 0) {
+                System.out.println(String.format("[%s]: Starting %d new workers...", WorkerManager.class.getSimpleName(), missing));
                 // Start new workers
-                createNewWorkers(readyOrPendingWorkers.size() - desired);
+                createNewWorkers(missing);
             }
         }
     }
@@ -338,7 +347,9 @@ public class WorkerManager {
     }
 
     public synchronized void scaleDown() {
-        desired -= 1;
+        if (desired > 1) {
+            desired -= 1;
+        }
         scaleToDesired();
     }
 

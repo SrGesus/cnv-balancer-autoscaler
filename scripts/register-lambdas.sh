@@ -20,7 +20,7 @@ aws iam wait role-exists --role-name lambda-role
 echo "Registering lambda-dna..."
 aws lambda create-function \
         --function-name lambda-dna \
-        --zip-file fileb://../target/faas-1.0-SNAPSHOT-jar-with-dependencies.jar \
+        --zip-file fileb://../webserver/target/webserver-1.0.0-SNAPSHOT-jar-with-dependencies.jar \
         --handler pt.ulisboa.tecnico.cnv.dna.DnaHandler \
         --runtime java11 \
         --timeout 5 \
@@ -31,7 +31,7 @@ aws lambda create-function \
 echo "Registering lambda-fractals..."
 aws lambda create-function \
         --function-name lambda-fractals \
-        --zip-file fileb://../target/faas-1.0-SNAPSHOT-jar-with-dependencies.jar \
+        --zip-file fileb://../webserver/target/webserver-1.0.0-SNAPSHOT-jar-with-dependencies.jar \
         --handler pt.ulisboa.tecnico.cnv.fractals.FractalsHandler \
         --runtime java11 \
         --timeout 5 \
@@ -42,7 +42,7 @@ aws lambda create-function \
 echo "Registering lambda-grayscott..."
 aws lambda create-function \
         --function-name lambda-grayscott \
-        --zip-file fileb://../target/faas-1.0-SNAPSHOT-jar-with-dependencies.jar \
+        --zip-file fileb://../webserver/target/webserver-1.0.0-SNAPSHOT-jar-with-dependencies.jar \
         --handler pt.ulisboa.tecnico.cnv.grayscott.GrayScottHandler \
         --runtime java11 \
         --timeout 5 \

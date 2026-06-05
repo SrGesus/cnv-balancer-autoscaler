@@ -42,7 +42,7 @@ public class AutoScaler {
         double totalComplexity = workerManager.getTotalComplexity();
 
         double v = workerManager.getMaxWorkerComplexity();
-        int n = workerManager.getReadyWorkers().size();
+        int n = workerManager.getDesired();
 
         if (cLambda > cEc2) {
             workerManager.scaleUp();

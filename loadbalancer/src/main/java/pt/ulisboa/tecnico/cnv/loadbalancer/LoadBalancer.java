@@ -22,6 +22,7 @@ import pt.ulisboa.tecnico.cnv.loadbalancer.model.params.FractalsParams;
 import pt.ulisboa.tecnico.cnv.loadbalancer.model.params.GrayscottParams;
 import pt.ulisboa.tecnico.cnv.loadbalancer.workers.WorkerManager;
 import pt.ulisboa.tecnico.cnv.loadbalancer.workers.WorkerManager.Worker;
+import pt.ulisboa.tecnico.cnv.metrics.MetricsStorageSystem;
 import pt.ulisboa.tecnico.cnv.metrics.Params;
 import software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider;
 import software.amazon.awssdk.core.SdkBytes;
@@ -33,7 +34,6 @@ public class LoadBalancer implements HttpHandler {
 
     private final Map<String, WorkloadPipeline> pipelines;
     private final WorkerManager workerManager;
-    private final long LAMBDA_THRESHOLD = 99_999_999L; // TODO: Adjust this properly
     private final long COMPLEXITY_COST_FALLBACK = 100_000_000L;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
@@ -42,6 +42,7 @@ public class LoadBalancer implements HttpHandler {
 
     private final LambdaClient awsLambda = LambdaClient.builder()
             .credentialsProvider(EnvironmentVariableCredentialsProvider.create())
+            .region(MetricsStorageSystem.REGION)
             .build();
 
     public LoadBalancer(Map<String, WorkloadPipeline> pipelines, WorkerManager workerManager) {
@@ -97,14 +98,18 @@ public class LoadBalancer implements HttpHandler {
                 long complexity = pipelines.get(path).estimateComplexity(params);
                 if (complexity > 0)
                     estimatedCost = complexity;
+
+                System.out.println(String.format("[%s]: Received request with complexity %d", LoadBalancer.class.getSimpleName(), estimatedCost));
             }
 
             // Get least busy worker using workloadTracker
             // Dispatch to worker or lambda depending on current conditions
             // Use a retry loop?
+            System.out.println(String.format("[%s]: %d Workers are ready", LoadBalancer.class.getSimpleName(), workerManager.getReadyWorkers().size()));
             Worker w = workerManager.getLeastBusyWorker();
 
             if (w != null && w.getComplexity() + estimatedCost < workerManager.getMaxWorkerComplexity()) {
+                System.out.println(String.format("[%s]: Worker with %d complexity capacity will take this request", LoadBalancer.class.getSimpleName(), workerManager.getMaxWorkerComplexity() - w.getComplexity()));
                 w.addComplexity(estimatedCost);
                 try {
                     requestToWorker(w, he, params);
@@ -114,6 +119,7 @@ public class LoadBalancer implements HttpHandler {
                     w.addComplexity(-estimatedCost);
                 }
             } else {
+                System.out.println(String.format("[%s]: No worker with enough complexity capacity. Routing to lambda", LoadBalancer.class.getSimpleName()));
                 workerManager.addLambdaRoutedComplexity(estimatedCost);
                 try {
                     requestToLambda(w, he, params);
@@ -129,7 +135,8 @@ public class LoadBalancer implements HttpHandler {
             String errorResponse = "{ \"error\":\"Invalid parameter format.\"}";
             sendErrorResponse(he, 400, errorResponse);
         } catch (IllegalArgumentException e) {
-            sendErrorResponse(he, 400, e.getMessage());
+            String errorResponse = "{ \"error\":\"" + e.getMessage() + "\"}";
+            sendErrorResponse(he, 400, errorResponse);
         } catch (Exception e) {
             e.printStackTrace();
             sendErrorResponse(he, 500, "Internal LB Error");
@@ -148,10 +155,10 @@ public class LoadBalancer implements HttpHandler {
 
     private void requestToWorker(Worker w, HttpExchange he, Params params) throws IOException {
         try {
-            String targetWorker = w.getInstance().ipv6Address();
+            String targetWorker = w.getInstance().publicIpAddress();
             String path = he.getRequestURI().getPath();
             String query = he.getRequestURI().getRawQuery();
-            String targetUri = targetWorker + path + (query != null ? "?" + query : "");
+            String targetUri = "http://" + targetWorker + ":8000" + path + (query != null ? "?" + query : "");
 
             System.out.println("Forwarding request to: " + targetUri);
             HttpResponse<String> response = get(targetUri);
@@ -164,7 +171,8 @@ public class LoadBalancer implements HttpHandler {
             os.close();
         } catch (Exception e) {
             System.err
-                    .println("Error routing request to worker" + w.getInstance().toString() + ": " + e.getStackTrace());
+                    .println("Error routing request to worker" + w.getInstance().toString() + ": ");
+            e.printStackTrace();
             sendErrorResponse(he, 502, "Error routing request");
         }
     }
@@ -181,7 +189,8 @@ public class LoadBalancer implements HttpHandler {
             System.out.println(value);
             awsLambda.close();
         } catch (Exception e) {
-            System.err.println("Error routing request to lambda: " + e.getStackTrace());
+            System.err.println("Error routing request to lambda: ");
+            e.printStackTrace();
             sendErrorResponse(he, 502, "Error routing request");
         }
     }
