@@ -10,14 +10,15 @@ import pt.ulisboa.tecnico.cnv.metrics.Params;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 public class WorkloadPipeline {
 
     private final String workloadId;
     private final Cache<String, Long> similarityCache;
-    // NOTE: AtomicReference guarantees safety when the retraining thread hotSwaps
-    // the model
-    private final AtomicReference<Booster> activeModel;
+
+    private Booster activeModel;
+    private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
 
     private static final double EMA_RATE = 0.3;
 
@@ -27,12 +28,12 @@ public class WorkloadPipeline {
 
         this.similarityCache = Caffeine.newBuilder()
                 .maximumSize(128)
-                .expireAfterWrite(15, TimeUnit.MINUTES)
+                .expireAfterWrite(5, TimeUnit.MINUTES)
                 .build();
 
         // Load the initial pre-trained model
-        Booster initialModel = XGBoost.loadModel(initialModelPath);
-        this.activeModel = new AtomicReference<>(initialModel);
+        this.activeModel = XGBoost.loadModel(initialModelPath);
+        this.activeModel.setParam("nthread", 1);
     }
 
     public long estimateComplexity(Params params) {
@@ -50,11 +51,12 @@ public class WorkloadPipeline {
         float[] featureVector = params.toFeatureVector();
         DMatrix dMatrix = null;
 
+        rwLock.readLock().lock();
         try {
             // Create a 1-row DMatrix from the feature array
             dMatrix = new DMatrix(featureVector, 1, featureVector.length, Float.NaN);
 
-            Booster currentModel = activeModel.get();
+            Booster currentModel = activeModel;
 
             // predict() returns a 2D array: float[rowIndex][predictionValueIndex]
             float[][] predictions = currentModel.predict(dMatrix);
@@ -69,6 +71,7 @@ public class WorkloadPipeline {
             System.err.println("XGBoost prediction failed: " + e.getMessage());
             return -1;
         } finally {
+            rwLock.readLock().unlock();
             if (dMatrix != null) {
                 dMatrix.dispose();
             }
@@ -95,11 +98,19 @@ public class WorkloadPipeline {
 
     public void hotSwapModel(String newModelPath) throws XGBoostError {
         Booster newModel = XGBoost.loadModel(newModelPath);
-        Booster oldModel = this.activeModel.getAndSet(newModel);
 
-        if (oldModel != null) {
-            oldModel.dispose();
+        rwLock.writeLock().lock();
+        try {
+            Booster oldModel = this.activeModel;
+            this.activeModel = newModel;
+
+            if (oldModel != null) {
+                oldModel.dispose();
+            }
+            System.out.println("XGBoost model hot-swapped for " + workloadId);
+        } finally {
+            rwLock.writeLock().unlock();
         }
-        System.out.println("XGBoost model hot-swapped for " + workloadId);
+
     }
 }
