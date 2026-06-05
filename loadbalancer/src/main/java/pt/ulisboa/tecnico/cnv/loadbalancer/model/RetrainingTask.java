@@ -1,8 +1,9 @@
-package pt.ulisboa.tecnico.cnv.loadbalancer;
+package pt.ulisboa.tecnico.cnv.loadbalancer.model;
 
 import ml.dmlc.xgboost4j.java.Booster;
 import ml.dmlc.xgboost4j.java.DMatrix;
 import ml.dmlc.xgboost4j.java.XGBoost;
+import pt.ulisboa.tecnico.cnv.loadbalancer.WorkloadPipeline;
 import pt.ulisboa.tecnico.cnv.metrics.MetricsStorageSystem;
 import pt.ulisboa.tecnico.cnv.metrics.Params;
 import pt.ulisboa.tecnico.cnv.metrics.ParamsFactory;

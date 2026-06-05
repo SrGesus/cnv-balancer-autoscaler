@@ -35,6 +35,7 @@ public class LoadBalancer implements HttpHandler {
     private final Map<String, WorkloadPipeline> pipelines;
     private final WorkerManager workerManager;
     private final long COMPLEXITY_COST_FALLBACK = 100_000_000L;
+    private final int MAX_RETRIES = 3;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -99,38 +100,60 @@ public class LoadBalancer implements HttpHandler {
                 if (complexity > 0)
                     estimatedCost = complexity;
 
-                System.out.println(String.format("[%s]: Received request with complexity %d", LoadBalancer.class.getSimpleName(), estimatedCost));
+                System.out.println(String.format("[%s]: Received request with complexity %d",
+                        LoadBalancer.class.getSimpleName(), estimatedCost));
             }
 
             // Get least busy worker using workloadTracker
             // Dispatch to worker or lambda depending on current conditions
             // Use a retry loop?
-            System.out.println(String.format("[%s]: %d Workers are ready", LoadBalancer.class.getSimpleName(), workerManager.getReadyWorkers().size()));
-            Worker w = workerManager.getLeastBusyWorker();
+            boolean requestSuccessful = false;
+            int retries = 0;
 
-            if (w != null && w.getComplexity() == 0 && w.getComplexity() + estimatedCost < workerManager.getMaxWorkerComplexity()) {
-                System.out.println(String.format("[%s]: Worker with %d complexity capacity will take this request", LoadBalancer.class.getSimpleName(), workerManager.getMaxWorkerComplexity() - w.getComplexity()));
-                w.addComplexity(estimatedCost);
-                try {
-                    requestToWorker(w, he, params);
-                } catch (Exception e) {
-                    // retry
-                } finally {
-                    w.addComplexity(-estimatedCost);
-                }
-            } else {
-                System.out.println(String.format("[%s]: No worker with enough complexity capacity. Routing to lambda", LoadBalancer.class.getSimpleName()));
-                workerManager.addLambdaRoutedComplexity(estimatedCost);
-                try {
-                    requestToLambda(w, he, params);
-                } catch (Exception e) {
-                    // retry
-                } finally {
-                    workerManager.addLambdaRoutedComplexity(-estimatedCost);
+            while (!requestSuccessful && retries < MAX_RETRIES) {
+                System.out.println(String.format("[%s]: %d Workers are ready", LoadBalancer.class.getSimpleName(),
+                        workerManager.getReadyWorkers().size()));
+                Worker w = workerManager.getLeastBusyWorker();
+
+                if (w != null && w.getComplexity() == 0
+                        && w.getComplexity() + estimatedCost < workerManager.getMaxWorkerComplexity()) {
+                    System.out.println(String.format("[%s]: Worker with %d complexity capacity will take this request",
+                            LoadBalancer.class.getSimpleName(),
+                            workerManager.getMaxWorkerComplexity() - w.getComplexity()));
+                    w.addComplexity(estimatedCost);
+                    try {
+                        requestToWorker(w, he, params);
+                        requestSuccessful = true;
+                    } catch (Exception e) {
+                        System.err.println(
+                                "Error ocurred while requesting ec2 worker " + w.getHost() + ": " + e.getMessage());
+                        System.err.println("Retrying...");
+                        retries++;
+                    } finally {
+                        w.addComplexity(-estimatedCost);
+                    }
+                } else {
+                    System.out
+                            .println(String.format("[%s]: No worker with enough complexity capacity. Routing to lambda",
+                                    LoadBalancer.class.getSimpleName()));
+                    workerManager.addLambdaRoutedComplexity(estimatedCost);
+                    try {
+                        requestToLambda(w, he, params);
+                        requestSuccessful = true;
+                    } catch (Exception e) {
+                        System.err.println(
+                                "Error ocurred while requesting lambda worker " + w.getHost() + ": " + e.getMessage());
+                        System.err.println("Retrying...");
+                        retries++;
+                    } finally {
+                        workerManager.addLambdaRoutedComplexity(-estimatedCost);
+                    }
                 }
             }
-            return;
 
+            if (!requestSuccessful) {
+                sendErrorResponse(he, 502, "Failed to route request!");
+            }
         } catch (NumberFormatException e) {
             String errorResponse = "{ \"error\":\"Invalid parameter format.\"}";
             sendErrorResponse(he, 400, errorResponse);
@@ -153,46 +176,33 @@ public class LoadBalancer implements HttpHandler {
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
-    private void requestToWorker(Worker w, HttpExchange he, Params params) throws IOException {
-        try {
-            String targetWorker = w.getInstance().publicIpAddress();
-            String path = he.getRequestURI().getPath();
-            String query = he.getRequestURI().getRawQuery();
-            String targetUri = "http://" + targetWorker + ":8000" + path + (query != null ? "?" + query : "");
+    private void requestToWorker(Worker w, HttpExchange he, Params params) throws Exception {
+        String targetWorker = w.getInstance().publicIpAddress();
+        String path = he.getRequestURI().getPath();
+        String query = he.getRequestURI().getRawQuery();
+        String targetUri = "http://" + targetWorker + ":8000" + path + (query != null ? "?" + query : "");
 
-            System.out.println("Forwarding request to: " + targetUri);
-            HttpResponse<String> response = get(targetUri);
+        System.out.println("Forwarding request to: " + targetUri);
+        HttpResponse<String> response = get(targetUri);
 
-            // Return the worker's response to the client
-            he.sendResponseHeaders(response.statusCode(),
-                    response.body().getBytes().length);
-            OutputStream os = he.getResponseBody();
-            os.write(response.body().getBytes());
-            os.close();
-        } catch (Exception e) {
-            System.err
-                    .println("Error routing request to worker" + w.getInstance().toString() + ": ");
-            e.printStackTrace();
-            sendErrorResponse(he, 502, "Error routing request");
-        }
+        // Return the worker's response to the client
+        he.sendResponseHeaders(response.statusCode(),
+                response.body().getBytes().length);
+        OutputStream os = he.getResponseBody();
+        os.write(response.body().getBytes());
+        os.close();
     }
 
-    private void requestToLambda(Worker w, HttpExchange he, Params params) throws IOException {
-        try {
-            SdkBytes payload = SdkBytes.fromUtf8String(params.toJson());
+    private void requestToLambda(Worker w, HttpExchange he, Params params) {
+        SdkBytes payload = SdkBytes.fromUtf8String(params.toJson());
 
-            InvokeRequest request = InvokeRequest.builder().functionName("lambda-" + params.workload()).payload(payload)
-                    .build();
+        InvokeRequest request = InvokeRequest.builder().functionName("lambda-" + params.workload()).payload(payload)
+                .build();
 
-            InvokeResponse res = awsLambda.invoke(request);
-            String value = res.payload().asUtf8String();
-            System.out.println(value);
-            awsLambda.close();
-        } catch (Exception e) {
-            System.err.println("Error routing request to lambda: ");
-            e.printStackTrace();
-            sendErrorResponse(he, 502, "Error routing request");
-        }
+        InvokeResponse res = awsLambda.invoke(request);
+        String value = res.payload().asUtf8String();
+        System.out.println(value);
+        awsLambda.close();
     }
 
     private Map<String, String> queryToMap(String query) {

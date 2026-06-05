@@ -72,6 +72,12 @@ public class WorkerManager {
         return this.lambdaRoutedComplexity;
     }
 
+    public List<Worker> getHealthyWorkers() {
+        return workers.values().stream()
+                .filter(w -> w.isReady())
+                .toList();
+    }
+
     public static class Worker {
         private State state;
         private Instance instance;
@@ -132,6 +138,14 @@ public class WorkerManager {
         public boolean isPending() {
             return this.state == State.PENDING;
         }
+
+        public void setUnhealthy() {
+            this.state = State.NOT_HEALTHY;
+        }
+
+        public String getHost() {
+            return instance.publicIpAddress() + ":8000";
+        }
     }
 
     public synchronized void refreshWorkers() {
@@ -150,7 +164,8 @@ public class WorkerManager {
                 String instanceId = instance.instanceId();
                 InstanceStateName instanceState = instance.state().name();
 
-                System.out.println(String.format("[%s]: Refreshing worker state!", WorkerManager.class.getSimpleName()));
+                System.out
+                        .println(String.format("[%s]: Refreshing worker state!", WorkerManager.class.getSimpleName()));
                 switch (instanceState) {
                     case PENDING:
                         if (workers.containsKey(instanceId)) {
@@ -160,7 +175,8 @@ public class WorkerManager {
                         } else {
                             workers.put(instanceId, new Worker(State.PENDING, instance));
                         }
-                        System.out.println(String.format("[%s]: Pending worker %s", WorkerManager.class.getSimpleName(), instance.privateDnsName()));
+                        System.out.println(String.format("[%s]: Pending worker %s", WorkerManager.class.getSimpleName(),
+                                instance.privateDnsName()));
                         break;
                     case RUNNING:
                         if (workers.containsKey(instanceId)) {
@@ -168,10 +184,13 @@ public class WorkerManager {
                             if (w.isPending())
                                 w.setActive();
                             w.setInstance(instance);
-                            System.out.println(String.format("[%s]: Running worker %s is %s", WorkerManager.class.getSimpleName(), instance.privateDnsName(), w.getState().name()));
+                            System.out.println(
+                                    String.format("[%s]: Running worker %s is %s", WorkerManager.class.getSimpleName(),
+                                            instance.privateDnsName(), w.getState().name()));
                         } else {
                             workers.put(instanceId, new Worker(State.READY, instance));
-                            System.out.println(String.format("[%s]: Found new running worker", WorkerManager.class.getSimpleName(), instance.privateDnsName()));
+                            System.out.println(String.format("[%s]: Found new running worker",
+                                    WorkerManager.class.getSimpleName(), instance.privateDnsName()));
                         }
                         break;
                     case SHUTTING_DOWN:
@@ -180,7 +199,8 @@ public class WorkerManager {
                     case TERMINATED:
                         // If stopped or stopping or terminating remove from list
                         workers.remove(instanceId);
-                        System.out.println(String.format("[%s]: Worker %s is %s", WorkerManager.class.getSimpleName(), instance.privateDnsName(), instanceState.name()));
+                        System.out.println(String.format("[%s]: Worker %s is %s", WorkerManager.class.getSimpleName(),
+                                instance.privateDnsName(), instanceState.name()));
                         break;
                     // Unknown
                     default:
@@ -245,9 +265,11 @@ public class WorkerManager {
                 readyOrPendingWorkers.add(w);
             }
         }
-        System.out.println(String.format("[%s]: Desired is %d, readyOrPending workers are %d, draining workers are %d!", WorkerManager.class.getSimpleName(), desired, readyOrPendingWorkers.size(), drainingWorkers.size()));
+        System.out.println(String.format("[%s]: Desired is %d, readyOrPending workers are %d, draining workers are %d!",
+                WorkerManager.class.getSimpleName(), desired, readyOrPendingWorkers.size(), drainingWorkers.size()));
         if (readyOrPendingWorkers.size() > desired) {
-            System.out.println(String.format("[%s]: Marking %d workers as draining...", WorkerManager.class.getSimpleName(), readyOrPendingWorkers.size() - desired));
+            System.out.println(String.format("[%s]: Marking %d workers as draining...",
+                    WorkerManager.class.getSimpleName(), readyOrPendingWorkers.size() - desired));
             // Drain least complex workers
             for (int i = 0; i < readyOrPendingWorkers.size() - desired; i++) {
                 Worker w = getLeastBusyWorkerFromList(readyOrPendingWorkers);
@@ -256,7 +278,9 @@ public class WorkerManager {
             }
         } else if (readyOrPendingWorkers.size() < desired) {
             // Unretire draining workers
-            System.out.println(String.format("[%s]: Unretiring %d draining workers...", WorkerManager.class.getSimpleName(), Math.min(drainingWorkers.size(), desired - readyOrPendingWorkers.size())));
+            System.out.println(
+                    String.format("[%s]: Unretiring %d draining workers...", WorkerManager.class.getSimpleName(),
+                            Math.min(drainingWorkers.size(), desired - readyOrPendingWorkers.size())));
             for (Worker w : drainingWorkers) {
                 if (readyOrPendingWorkers.size() >= desired)
                     break;
@@ -265,7 +289,8 @@ public class WorkerManager {
             }
             Integer missing = desired - readyOrPendingWorkers.size();
             if (missing > 0) {
-                System.out.println(String.format("[%s]: Starting %d new workers...", WorkerManager.class.getSimpleName(), missing));
+                System.out.println(String.format("[%s]: Starting %d new workers...",
+                        WorkerManager.class.getSimpleName(), missing));
                 // Start new workers
                 createNewWorkers(missing);
             }
@@ -287,12 +312,14 @@ public class WorkerManager {
                 case PENDING:
                     // This is what is expected
                     workers.put(instance.instanceId(), new Worker(Worker.State.PENDING, instance));
-                    System.out.println(String.format("[%s]: Create new running worker %s it is PENDING", WorkerManager.class.getSimpleName(), instance.privateDnsName()));
+                    System.out.println(String.format("[%s]: Create new running worker %s it is PENDING",
+                            WorkerManager.class.getSimpleName(), instance.privateDnsName()));
                     break;
                 case RUNNING:
                     // Ok so it's already running?
                     workers.put(instance.instanceId(), new Worker(Worker.State.READY, instance));
-                    System.out.println(String.format("[%s]: Create new running worker %s it is RUNNING", WorkerManager.class.getSimpleName(), instance.privateDnsName()));
+                    System.out.println(String.format("[%s]: Create new running worker %s it is RUNNING",
+                            WorkerManager.class.getSimpleName(), instance.privateDnsName()));
                     break;
                 case SHUTTING_DOWN:
                 case STOPPED:

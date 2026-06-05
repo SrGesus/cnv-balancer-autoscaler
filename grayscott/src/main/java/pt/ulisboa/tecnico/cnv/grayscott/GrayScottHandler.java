@@ -27,7 +27,7 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
      * Entrypoint for the workload.
      */
     private String handleWorkload(int size, int maxIterations, double F, double K,
-                                   boolean stopOnExtinction, String seedMode) {
+            boolean stopOnExtinction, String seedMode) {
         BufferedImage image = GrayScott.generate(size, maxIterations, F, K, stopOnExtinction, seedMode);
 
         try {
@@ -62,6 +62,9 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
 
+        System.out.println("[WORKER] Started executing request!");
+        System.out.println("[WORKER] Parameters: " + query);
+
         MetricsStorageSystem.startMeasurement("grayscott", parameters);
 
         try {
@@ -86,7 +89,7 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
             os.write(errorResponse.getBytes());
             os.close();
         }
-        
+
         MetricsStorageSystem.endMeasurement();
     }
 
@@ -114,7 +117,8 @@ public class GrayScottHandler implements HttpHandler, RequestHandler<Map<String,
      */
     public static void main(String[] args) {
         if (args.length < 6) {
-            System.err.println("Usage: java pt.ulisboa.tecnico.cnv.grayscott.GrayScottHandler <size> <maxIterations> <feedF> <killK> <stopOnExtinction:true|false> <seedMode:center|ring|stripe> [output.png]");
+            System.err.println(
+                    "Usage: java pt.ulisboa.tecnico.cnv.grayscott.GrayScottHandler <size> <maxIterations> <feedF> <killK> <stopOnExtinction:true|false> <seedMode:center|ring|stripe> [output.png]");
             return;
         }
 

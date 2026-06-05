@@ -62,6 +62,9 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
 
+        System.out.println("[WORKER] Started executing request!");
+        System.out.println("[WORKER] Parameters: " + query);
+
         MetricsStorageSystem.startMeasurement("dna", parameters);
 
         try {
@@ -115,7 +118,8 @@ public class DnaHandler implements HttpHandler, RequestHandler<Map<String, Strin
      */
     public static void main(String[] args) throws Exception {
         if (args.length < 2) {
-            System.out.println("Usage: java -cp pt.ulisboa.tecnico.cnv.dna.DnaHandler <[name1:]seq_fasta1> <[name2:]seq_fasta2> [minLength] [stopOnFirst]");
+            System.out.println(
+                    "Usage: java -cp pt.ulisboa.tecnico.cnv.dna.DnaHandler <[name1:]seq_fasta1> <[name2:]seq_fasta2> [minLength] [stopOnFirst]");
             return;
         }
         String[] seq1 = args.length > 0 ? Dna.parseDnaParam(args[0]) : Dna.parseDnaParam("seq1:ATGC");

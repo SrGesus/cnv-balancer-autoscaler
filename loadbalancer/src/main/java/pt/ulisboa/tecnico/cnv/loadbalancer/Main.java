@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.sun.net.httpserver.HttpServer;
 
+import pt.ulisboa.tecnico.cnv.loadbalancer.model.RetrainingManager;
 import pt.ulisboa.tecnico.cnv.loadbalancer.workers.WorkerManager;
 import pt.ulisboa.tecnico.cnv.metrics.MetricsStorageSystem;
 
@@ -21,6 +22,7 @@ public class Main {
         retrainMgr.startScheduling(pipelines);
 
         WorkerManager workerManager = new WorkerManager(200_000_000L);
+        HealthChecker healthChecker = new HealthChecker(workerManager);
 
         LoadBalancer loadBalancer = new LoadBalancer(pipelines, workerManager);
         AutoScaler autoScaler = new AutoScaler(workerManager);
@@ -31,6 +33,7 @@ public class Main {
         server.createContext("/", loadBalancer);
         server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
+        healthChecker.startHealthChecks();
     }
 
 }

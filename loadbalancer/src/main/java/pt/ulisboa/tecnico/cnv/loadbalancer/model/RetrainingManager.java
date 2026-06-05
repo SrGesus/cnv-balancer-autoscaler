@@ -1,10 +1,11 @@
-package pt.ulisboa.tecnico.cnv.loadbalancer;
+package pt.ulisboa.tecnico.cnv.loadbalancer.model;
 
 import java.util.Map;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import pt.ulisboa.tecnico.cnv.loadbalancer.WorkloadPipeline;
 import pt.ulisboa.tecnico.cnv.loadbalancer.model.params.DnaParams;
 import pt.ulisboa.tecnico.cnv.loadbalancer.model.params.FractalsParams;
 import pt.ulisboa.tecnico.cnv.loadbalancer.model.params.GrayscottParams;

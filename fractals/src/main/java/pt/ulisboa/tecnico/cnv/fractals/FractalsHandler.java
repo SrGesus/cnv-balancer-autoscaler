@@ -58,6 +58,9 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
         String query = requestedUri.getRawQuery();
         Map<String, String> parameters = queryToMap(query);
 
+        System.out.println("[WORKER] Started executing request!");
+        System.out.println("[WORKER] Parameters: " + query);
+
         MetricsStorageSystem.startMeasurement("fractals", parameters);
 
         try {
@@ -104,7 +107,8 @@ public class FractalsHandler implements HttpHandler, RequestHandler<Map<String, 
      */
     public static void main(String[] args) {
         if (args.length < 4) {
-            System.out.println("Usage: java pt.ulisboa.tecnico.cnv.fractals.FractalsHandler <width> <height> <iterations> <output_image.png>");
+            System.out.println(
+                    "Usage: java pt.ulisboa.tecnico.cnv.fractals.FractalsHandler <width> <height> <iterations> <output_image.png>");
             return;
         }
 
