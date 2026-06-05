@@ -34,11 +34,13 @@
               jnoortheen.nix-ide
               vscodevim.vim
               enkia.tokyo-night
-            ])
-            ++ [
-              vscode-marketplace.drblury.protobuf-vsc
-            ];
+            ]);
         };
+
+	pythonEnv = pkgs.python3.withPackages (ps: with ps; [
+          pandas
+          requests
+        ]);
       in
       {
         devShells.default = pkgs.mkShell {
@@ -46,6 +48,7 @@
             jdk11
             maven
             isolated-vscode
+	    pythonEnv
           ];
 
           JAVA_HOME = "${pkgs.jdk11}";
@@ -54,7 +57,6 @@
             echo "☕ Java Maven Dev Environment Active!"
             echo "JDK: $(java --version | head -n 1)"
             echo "Maven: $(mvn --version | head -n 1)"
-            echo "Protoc: $(protoc --version)"
 
             echo ""
             echo "💡 Type 'code .' to launch your isolated Java editor."
