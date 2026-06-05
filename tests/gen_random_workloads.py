@@ -16,8 +16,8 @@ ecoli25k = "ecoli25k:AGCTTTTCATTCTGACTGCAACGGGCAATATGTCTCTGTGTGGATTAAAAAAAGAGTGT
 
 # CONFIG
 LOAD_BALANCER_URL = "http://127.0.0.1:8000"
-MAX_CONCURRENT_REQUESTS = 50
-MODE = "random" 
+MAX_CONCURRENT_REQUESTS = 5
+MODE = "random"
 
 class Workload:
     def __init__(self, name: str, endpoint: str, 
@@ -171,7 +171,7 @@ async def main():
                 "maxIterations": (500, 3000), 
                 "f": (0.03, 0.3),
                 "k": (0.06, 0.6),           
-                "stopOnExtinction": [True, False],
+                "stopOnExtinction": ["true", "false"],
                 "seedMode": ["stripe", "random", "circle"]
             }
         ),
@@ -188,7 +188,7 @@ async def main():
                 "seq1": [humanHBB, chimpHBB, sars10k, humanmc10k, pneumonia20k, salmonela20k, salmonela25k, ecoli25k],
                 "seq2": [humanHBB, chimpHBB, sars10k, humanmc10k, pneumonia20k, salmonela20k, salmonela25k, ecoli25k],
                 "minLength": (10, 1000), 
-                "stopOnFirst": [False, True]
+                "stopOnFirst": ["false", "true"]
             }
         )
     ]
