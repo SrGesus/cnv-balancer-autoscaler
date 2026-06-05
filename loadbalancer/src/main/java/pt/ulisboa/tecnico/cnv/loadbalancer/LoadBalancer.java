@@ -34,7 +34,7 @@ public class LoadBalancer implements HttpHandler {
     private final Map<String, WorkloadPipeline> pipelines;
     private final WorkerManager workerManager;
     private final long LAMBDA_THRESHOLD = 99_999_999L; // TODO: Adjust this properly
-    private final long COMPLEXITY_COST_FALLBACK = 100L; // TODO: Adjust this properly
+    private final long COMPLEXITY_COST_FALLBACK = 100_000_000L;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
@@ -94,7 +94,9 @@ public class LoadBalancer implements HttpHandler {
 
             long estimatedCost = COMPLEXITY_COST_FALLBACK;
             if (pipelines.containsKey(path)) {
-                estimatedCost = pipelines.get(path).estimateComplexity(params);
+                long complexity = pipelines.get(path).estimateComplexity(params);
+                if (complexity > 0)
+                    estimatedCost = complexity;
             }
 
             // Get least busy worker using workloadTracker

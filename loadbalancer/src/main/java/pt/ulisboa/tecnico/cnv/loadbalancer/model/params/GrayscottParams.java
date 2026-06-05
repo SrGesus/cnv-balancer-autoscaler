@@ -106,7 +106,7 @@ public class GrayscottParams implements Params {
         }
 
         @Override
-        public long complexityRegression(Map<String, Long> rawMetrics) {
+        public long complexityHeuristic(Map<String, Long> rawMetrics) {
             long instructions = rawMetrics.getOrDefault("ninsts", 0L);
             long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
 

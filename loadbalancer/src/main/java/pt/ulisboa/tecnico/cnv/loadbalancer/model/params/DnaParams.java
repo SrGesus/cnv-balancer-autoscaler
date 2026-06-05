@@ -85,7 +85,7 @@ public class DnaParams implements Params {
         }
 
         @Override
-        public long complexityRegression(Map<String, Long> rawMetrics) {
+        public long complexityHeuristic(Map<String, Long> rawMetrics) {
             long instructions = rawMetrics.getOrDefault("ninsts", 0L);
 
             // NOTE: We could not get a reasonable regression with instructions and memory

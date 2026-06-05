@@ -19,6 +19,8 @@ public class WorkloadPipeline {
     // the model
     private final AtomicReference<Booster> activeModel;
 
+    private static final double EMA_RATE = 0.3;
+
     public WorkloadPipeline(String workloadId, String initialModelPath)
             throws XGBoostError {
         this.workloadId = workloadId;
@@ -65,8 +67,6 @@ public class WorkloadPipeline {
 
         } catch (XGBoostError e) {
             System.err.println("XGBoost prediction failed: " + e.getMessage());
-            // TODO: If inference fails, what do we do? Return some arbitrary cost or retry
-            // later?
             return -1;
         } finally {
             if (dMatrix != null) {
@@ -76,8 +76,21 @@ public class WorkloadPipeline {
     }
 
     public void updateCache(Params params, long trueComplexity) {
-        // NOTE: trueComplexity is calculated from the javassist metrics
-        similarityCache.put(params.toFuzzyCacheKey(), trueComplexity);
+        String key = params.toFuzzyCacheKey();
+
+        similarityCache.asMap().compute(key, (k, existingComplexity) -> {
+
+            // If the key is not in the cache yet, just store the exact new value
+            if (existingComplexity == null) {
+                return trueComplexity;
+            }
+
+            // If it exists, calculate the Exponential Moving Average (EMA)
+            double historicalWeight = existingComplexity * (1.0 - EMA_RATE);
+            double newWeight = trueComplexity * EMA_RATE;
+
+            return (long) (historicalWeight + newWeight);
+        });
     }
 
     public void hotSwapModel(String newModelPath) throws XGBoostError {

@@ -64,7 +64,11 @@ public class RetrainingTask<T extends Params> implements Runnable {
                 System.arraycopy(features, 0, featureData, i * featureCount, featureCount);
 
                 // Compute true complexity based on javassist metrics
-                labels[i] = (float) Math.log1p(paramsFactory.complexityRegression(metric.metrics));
+                long trueComplexity = paramsFactory.complexityHeuristic(metric.metrics);
+                labels[i] = (float) Math.log1p(trueComplexity);
+
+                // Also update similarity cache
+                targetPipeline.updateCache(metric.params, trueComplexity);
             }
 
             DMatrix trainMatrix = new DMatrix(featureData, rowCount, featureCount, Float.NaN);
