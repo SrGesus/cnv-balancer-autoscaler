@@ -106,6 +106,15 @@ public class GrayscottParams implements Params {
         }
 
         @Override
+        public long complexityRegression(Map<String, Long> rawMetrics) {
+            long instructions = rawMetrics.getOrDefault("ninsts", 0L);
+            long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
+
+            // Learned regression fitting instructions and memoryaccesses to execution time
+            return (long) (-0.0412899 * instructions + 1.87224 * memoryAccesses + 8037490.82) / 1_000_000L;
+        }
+
+        @Override
         public GrayscottParams fromReq(Map<String, String> params) throws NumberFormatException {
             return new GrayscottParams(
                     params.getOrDefault("size", "256"),

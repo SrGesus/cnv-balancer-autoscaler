@@ -78,6 +78,16 @@ public class DnaParams implements Params {
         }
 
         @Override
+        public long complexityRegression(Map<String, Long> rawMetrics) {
+            long instructions = rawMetrics.getOrDefault("ninsts", 0L);
+            long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
+
+            // Learned regression fitting instructions and memoryaccesses to execution time
+            // TODO: calculate regresion for dna workload
+            return (long) (0 * instructions - 0 * memoryAccesses + 0) / 1_000_000L;
+        }
+
+        @Override
         public DnaParams fromReq(Map<String, String> params) throws NumberFormatException {
             return new DnaParams(
                     params.getOrDefault("seq1", "seq1:ATGC"),

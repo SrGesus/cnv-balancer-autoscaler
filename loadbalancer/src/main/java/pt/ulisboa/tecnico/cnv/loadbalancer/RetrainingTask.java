@@ -64,7 +64,7 @@ public class RetrainingTask<T extends Params> implements Runnable {
                 System.arraycopy(features, 0, featureData, i * featureCount, featureCount);
 
                 // Compute true complexity based on javassist metrics
-                labels[i] = calculateComplexityScore(metric.metrics);
+                labels[i] = paramsFactory.complexityRegression(metric.metrics);
             }
 
             DMatrix trainMatrix = new DMatrix(featureData, rowCount, featureCount, Float.NaN);
@@ -88,13 +88,5 @@ public class RetrainingTask<T extends Params> implements Runnable {
         } catch (Exception e) {
             System.err.println("Retraining failed for " + workloadId + ": " + e.getMessage());
         }
-    }
-
-    private float calculateComplexityScore(Map<String, Long> rawMetrics) {
-        long instructions = rawMetrics.getOrDefault("ninsts", 0L);
-        long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
-
-        // Very Simple Heuristic: Memory accesses take longer than other instructions
-        return (float) (instructions + (3.0 * memoryAccesses));
     }
 }

@@ -55,7 +55,18 @@ public class FractalsParams implements Params {
         int widthBucket = (width / FUZZY_BUCKET_CANVAS_SIZE) * FUZZY_BUCKET_CANVAS_SIZE;
         int heightBucket = (height / FUZZY_BUCKET_CANVAS_SIZE) * FUZZY_BUCKET_CANVAS_SIZE;
 
-        int itersBucket = (iterations / FUZZY_BUCKET_ITERS_SIZE) * FUZZY_BUCKET_ITERS_SIZE;
+        // We noticed the amount of true iterations is correlated with the size of the
+        // canvas
+        // We didn't collect enough data to build a robust logarithmic progression (ours
+        // only achieved R^2 = 0.72)
+        // So we tweaked the intercept value to create a reasonable upper bound
+        long iterCeiling = (long) (97.65898 * Math.max(width, height) + 120);
+        long itersBucket = 0;
+
+        if (iterations > iterCeiling)
+            itersBucket = iterCeiling;
+        else
+            itersBucket = (iterations / FUZZY_BUCKET_ITERS_SIZE) * FUZZY_BUCKET_ITERS_SIZE;
 
         return String.format("%s:%d|%d|%d", workload(), widthBucket, heightBucket, itersBucket);
     }
@@ -73,6 +84,15 @@ public class FractalsParams implements Params {
         @Override
         public String workload() {
             return "fractals";
+        }
+
+        @Override
+        public long complexityRegression(Map<String, Long> rawMetrics) {
+            long instructions = rawMetrics.getOrDefault("ninsts", 0L);
+            long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
+
+            // Learned regression fitting instructions and memoryaccesses to execution time
+            return (long) (3.33579 * instructions - 101.9368 * memoryAccesses + 11038646.7) / 1_000_000L;
         }
 
         @Override
