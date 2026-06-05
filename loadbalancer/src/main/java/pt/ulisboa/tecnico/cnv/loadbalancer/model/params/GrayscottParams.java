@@ -111,7 +111,9 @@ public class GrayscottParams implements Params {
             long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
 
             // Learned regression fitting instructions and memoryaccesses to execution time
-            return (long) (-0.0412899 * instructions + 1.87224 * memoryAccesses + 8037490.82) / 1_000_000L;
+            // (us)
+            return (long) (-0.0412899 * (instructions - memoryAccesses) + 1.87224 * memoryAccesses + 8037490.82)
+                    / 1_000L;
         }
 
         @Override

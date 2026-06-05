@@ -64,7 +64,7 @@ public class RetrainingTask<T extends Params> implements Runnable {
                 System.arraycopy(features, 0, featureData, i * featureCount, featureCount);
 
                 // Compute true complexity based on javassist metrics
-                labels[i] = paramsFactory.complexityRegression(metric.metrics);
+                labels[i] = (float) Math.log1p(paramsFactory.complexityRegression(metric.metrics));
             }
 
             DMatrix trainMatrix = new DMatrix(featureData, rowCount, featureCount, Float.NaN);
@@ -73,11 +73,14 @@ public class RetrainingTask<T extends Params> implements Runnable {
             Map<String, Object> hyperParams = new HashMap<>();
             hyperParams.put("objective", "reg:squarederror");
             hyperParams.put("max_depth", 5);
+            hyperParams.put("eta", 0.1f);
+            hyperParams.put("tree_method", "hist");
+            hyperParams.put("nthread", 1);
 
             Map<String, DMatrix> watches = new HashMap<>();
             watches.put("train", trainMatrix);
 
-            Booster newModel = XGBoost.train(trainMatrix, hyperParams, 50, watches, null, null);
+            Booster newModel = XGBoost.train(trainMatrix, hyperParams, 75, watches, null, null);
 
             // 6. Save and Hot-Swap in the Load Balancer
             String newModelPath = "/tmp/" + workloadId + "_latest.bin";

@@ -58,7 +58,10 @@ public class WorkloadPipeline {
             float[][] predictions = currentModel.predict(dMatrix);
 
             // For regression, the result is in [0][0]
-            return (long) predictions[0][0];
+            // NOTE: We use Log-Scaling to optimize for relative error instead
+            double logPrediction = predictions[0][0];
+
+            return (long) Math.expm1(logPrediction);
 
         } catch (XGBoostError e) {
             System.err.println("XGBoost prediction failed: " + e.getMessage());

@@ -92,7 +92,8 @@ public class FractalsParams implements Params {
             long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
 
             // Learned regression fitting instructions and memoryaccesses to execution time
-            return (long) (3.33579 * instructions - 101.9368 * memoryAccesses + 11038646.7) / 1_000_000L;
+            // (us)
+            return (long) (3.33579 * (instructions - memoryAccesses) - 101.9368 * memoryAccesses + 11038646.7) / 1_000L;
         }
 
         @Override

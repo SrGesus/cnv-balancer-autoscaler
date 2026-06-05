@@ -43,10 +43,14 @@ public class DnaParams implements Params {
 
     @Override
     public float[] toFeatureVector() {
+        // Only get the sequence after the ":"
+        int seq1Size = seq1.split(":")[1].length();
+        int seq2Size = seq2.split(":")[1].length();
+
         // We will encode the sequence size instead, it's much more efficient.
         return new float[] {
-                ((float) seq1.length()),
-                ((float) seq2.length()),
+                ((float) seq1Size),
+                ((float) seq2Size),
                 minLength.floatValue(),
                 stopOnFirst ? 1.0f : 0.0f
         };
@@ -54,8 +58,11 @@ public class DnaParams implements Params {
 
     @Override
     public String toFuzzyCacheKey() {
-        int seq1Bucket = (seq1.length() / FUZZY_BUCKET_SEQ_SIZE) * FUZZY_BUCKET_SEQ_SIZE;
-        int seq2Bucket = (seq2.length() / FUZZY_BUCKET_SEQ_SIZE) * FUZZY_BUCKET_SEQ_SIZE;
+        int seq1Size = seq1.split(":")[1].length();
+        int seq2Size = seq2.split(":")[1].length();
+
+        int seq1Bucket = (seq1Size / FUZZY_BUCKET_SEQ_SIZE) * FUZZY_BUCKET_SEQ_SIZE;
+        int seq2Bucket = (seq2Size / FUZZY_BUCKET_SEQ_SIZE) * FUZZY_BUCKET_SEQ_SIZE;
 
         int minLengthBucket = (minLength / FUZZY_BUCKET_MIN_LENGTH_SIZE) * FUZZY_BUCKET_MIN_LENGTH_SIZE;
 
@@ -83,8 +90,9 @@ public class DnaParams implements Params {
             long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
 
             // Learned regression fitting instructions and memoryaccesses to execution time
-            // TODO: calculate regresion for dna workload
-            return (long) (0 * instructions - 0 * memoryAccesses + 0) / 1_000_000L;
+            // (us)
+            return (long) (1.14229 * (instructions - memoryAccesses) - 42458.14672 * memoryAccesses
+                    + 39356483.7651) / 1_000L;
         }
 
         @Override
