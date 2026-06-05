@@ -53,6 +53,12 @@
 
           JAVA_HOME = "${pkgs.jdk11}";
 
+          LD_LIBRARY_PATH=pkgs.lib.makeLibraryPath (with pkgs; [
+            llvmPackages.openmp
+            libgcc.lib
+          ]);
+
+
           shellHook = ''
             echo "☕ Java Maven Dev Environment Active!"
             echo "JDK: $(java --version | head -n 1)"

@@ -146,6 +146,7 @@ public class WorkerManager {
                 String instanceId = instance.instanceId();
                 InstanceStateName instanceState = instance.state().name();
 
+                System.out.println(String.format("[%s]: Refreshing worker state!", WorkerManager.class.getSimpleName()));
                 switch (instanceState) {
                     case PENDING:
                         if (workers.containsKey(instanceId)) {
@@ -155,6 +156,7 @@ public class WorkerManager {
                         } else {
                             workers.put(instanceId, new Worker(State.PENDING, instance));
                         }
+                        System.out.println(String.format("[%s]: Pending worker %s", WorkerManager.class.getSimpleName(), instance.privateDnsName()));
                         break;
                     case RUNNING:
                         if (workers.containsKey(instanceId)) {
@@ -162,6 +164,10 @@ public class WorkerManager {
                             if (w.isPending())
                                 w.setActive();
                             w.setInstance(instance);
+                            System.out.println(String.format("[%s]: Running worker %s is %s", WorkerManager.class.getSimpleName(), instance.privateDnsName(), w.getState().name()));
+                        } else {
+                            workers.put(instanceId, new Worker(State.READY, instance));
+                            System.out.println(String.format("[%s]: Found new running worker", WorkerManager.class.getSimpleName(), instance.privateDnsName()));
                         }
                         break;
                     case SHUTTING_DOWN:
@@ -272,10 +278,12 @@ public class WorkerManager {
                 case PENDING:
                     // This is what is expected
                     workers.put(instance.instanceId(), new Worker(Worker.State.PENDING, instance));
+                    System.out.println(String.format("[%s]: Create new running worker %s it is PENDING", WorkerManager.class.getSimpleName(), instance.privateDnsName()));
                     break;
                 case RUNNING:
                     // Ok so it's already running?
                     workers.put(instance.instanceId(), new Worker(Worker.State.READY, instance));
+                    System.out.println(String.format("[%s]: Create new running worker %s it is RUNNING", WorkerManager.class.getSimpleName(), instance.privateDnsName()));
                     break;
                 case SHUTTING_DOWN:
                 case STOPPED:
