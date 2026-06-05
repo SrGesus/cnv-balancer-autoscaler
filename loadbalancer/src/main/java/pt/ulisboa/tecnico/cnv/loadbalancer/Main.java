@@ -5,7 +5,6 @@ import java.util.Map;
 
 import com.sun.net.httpserver.HttpServer;
 
-import pt.ulisboa.tecnico.cnv.loadbalancer.LoadBalancer;
 import pt.ulisboa.tecnico.cnv.loadbalancer.workers.WorkerManager;
 import pt.ulisboa.tecnico.cnv.metrics.MetricsStorageSystem;
 

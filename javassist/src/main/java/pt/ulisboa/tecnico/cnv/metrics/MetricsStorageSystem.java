@@ -89,9 +89,11 @@ public class MetricsStorageSystem {
 
     private static void clearBuffer() {
         synchronized (requestBuffer) {
-            System.err.println(String.format("[%s] Clearing metrics buffer.", MetricsStorageSystem.class.getSimpleName()));
-            putMetrics(requestBuffer);
-            requestBuffer.clear();
+            if (requestBuffer.size() > 0) {
+                System.err.println(String.format("[%s] Clearing metrics buffer.", MetricsStorageSystem.class.getSimpleName()));
+                putMetrics(requestBuffer);
+                requestBuffer.clear();
+            }
         }
     }
 
