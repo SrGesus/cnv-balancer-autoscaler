@@ -2,6 +2,9 @@ package pt.ulisboa.tecnico.cnv.loadbalancer;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import software.amazon.awssdk.auth.credentials.EnvironmentVariableCredentialsProvider;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
@@ -13,24 +16,29 @@ import software.amazon.awssdk.services.ec2.model.TerminateInstancesRequest;
 
 import pt.ulisboa.tecnico.cnv.loadbalancer.workers.WorkerManager;
 
-
 public class AutoScaler {
-    private final LoadBalancer loadBalancer;
     private final WorkerManager workerManager;
 
+    private static final Integer SCALE_FREQUENCY = 10; // In seconds
+    private ScheduledExecutorService scheduledExecutor = Executors.newSingleThreadScheduledExecutor();
+
     // Constants for pricing (adjust based on your AWS region/tier)
-    private static final float LAMBDA_PRICE_PER_UNIT = 0.0000166667f; 
+    private static final float LAMBDA_PRICE_PER_UNIT = 0.0000166667f;
     private static final float EC2_PRICE_PER_MINUTE = 0.0001736f; // example for t3.micro
 
-    public AutoScaler(LoadBalancer loadBalancer) {
-        this.loadBalancer = loadBalancer;
-        this.workerManager = new WorkerManager(10.0); // Placeholder value for max workers per instance
+    public AutoScaler(WorkerManager workerManager) {
+        this.workerManager = workerManager;
+    }
+
+    public void setupBatchTimer() {
+        scheduledExecutor.scheduleAtFixedRate(() -> this.scale(), 10, SCALE_FREQUENCY, TimeUnit.SECONDS);
+        Runtime.getRuntime().addShutdownHook(new Thread(scheduledExecutor::shutdown));
     }
 
     public void scale() {
         double cLambda = getLambdaCost();
         double cEc2 = getVMCost();
-        
+
         double totalComplexity = workerManager.getTotalComplexity();
 
         double v = workerManager.getMaxWorkerComplexity();
@@ -40,6 +48,8 @@ public class AutoScaler {
             workerManager.scaleUp();
         } else if (totalComplexity > v * (n - 1)) {
             workerManager.scaleDown();
+        } else {
+            workerManager.scaleToDesired();
         }
     }
 

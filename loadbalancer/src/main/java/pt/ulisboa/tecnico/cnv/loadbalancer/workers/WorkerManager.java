@@ -33,9 +33,11 @@ public class WorkerManager {
     private static final String KEYPAIR_NAME = System.getenv("AWS_KEYPAIR_NAME");
     private static final String SECURITY_GROUP = System.getenv("AWS_SECURITY_GROUP");
 
-    private final Double maxWorkerComplexity;
+    private final Long maxWorkerComplexity;
+    // keep track of complexity routed to lambda for cost estimation
+    private Long lambdaRoutedComplexity = 0L;
 
-    public WorkerManager(Double maxWorkerComplexity) {
+    public WorkerManager(Long maxWorkerComplexity) {
         this.maxWorkerComplexity = maxWorkerComplexity;
         if (AMI_ID == null) {
             System.err.println(
@@ -54,22 +56,26 @@ public class WorkerManager {
         return readyWorkers;
     }
 
-    public Double getMaxWorkerComplexity() {
+    public Long getMaxWorkerComplexity() {
         return maxWorkerComplexity;
+    }
+
+    public void addLambdaRoutedComplexity(Long complexity) {
+        this.lambdaRoutedComplexity += complexity;
+    }
+
+    public Long getLambdaRoutedComplexity() {
+        return this.lambdaRoutedComplexity;
     }
 
     public static class Worker {
         private State state;
+        private Instance instance;
+        private Long complexity = 0L;
 
-        // TODO: Somehow keep track of pending requests and their complexity and
-        // progress
-        // so we can estimate totalComplexity in this worker
-
-        // keep track of complexity routed to lambda for cost estimation
-        private double lambdaRoutedComplexity = 0D;
-
-        public Worker(State state) {
+        public Worker(State state, Instance instance) {
             this.state = state;
+            this.instance = instance;
         }
 
         public static enum State {
@@ -83,9 +89,20 @@ public class WorkerManager {
             return this.state;
         }
 
-        public Double getComplexity() {
-            // TODO: keep track of complexity in worker
-            return 0D;
+        public Instance getInstance() {
+            return instance;
+        }
+
+        public void setInstance(Instance instance) {
+            this.instance = instance;
+        }
+
+        public Long getComplexity() {
+            return this.complexity;
+        }
+
+        public void addComplexity(Long cost) {
+            this.complexity += cost;
         }
 
         public void setDraining() {
@@ -111,14 +128,6 @@ public class WorkerManager {
         public boolean isPending() {
             return this.state == State.PENDING;
         }
-
-        public void addLambdaRoutedComplexity(double complexity) {
-            this.lambdaRoutedComplexity += complexity;
-        }
-
-        public double getLambdaRoutedComplexity() {
-            return this.lambdaRoutedComplexity;
-        }
     }
 
     public synchronized void refreshWorkers() {
@@ -140,9 +149,11 @@ public class WorkerManager {
                 switch (instanceState) {
                     case PENDING:
                         if (workers.containsKey(instanceId)) {
-                            workers.get(instanceId).setPending();
+                            Worker w = workers.get(instanceId);
+                            w.setPending();
+                            w.setInstance(instance);
                         } else {
-                            workers.put(instanceId, new Worker(State.PENDING));
+                            workers.put(instanceId, new Worker(State.PENDING, instance));
                         }
                         break;
                     case RUNNING:
@@ -150,6 +161,7 @@ public class WorkerManager {
                             Worker w = workers.get(instanceId);
                             if (w.isPending())
                                 w.setActive();
+                            w.setInstance(instance);
                         }
                         break;
                     case SHUTTING_DOWN:
@@ -161,8 +173,8 @@ public class WorkerManager {
                         break;
                     // Unknown
                     default:
-                        System.err.println(String.format("[%s]: Unknown instance state: %s - doing nothing",
-                                WorkerManager.class.getSimpleName(), instance.state().nameAsString()));
+                        System.err.println(String.format("[%s]: Unknown instance state for %s: %s - doing nothing",
+                                WorkerManager.class.getSimpleName(), instanceId, instance.state().nameAsString()));
                         break;
                 }
                 /*
@@ -259,11 +271,11 @@ public class WorkerManager {
             switch (instance.state().name()) {
                 case PENDING:
                     // This is what is expected
-                    workers.put(instance.instanceId(), new Worker(Worker.State.PENDING));
+                    workers.put(instance.instanceId(), new Worker(Worker.State.PENDING, instance));
                     break;
                 case RUNNING:
                     // Ok so it's already running?
-                    workers.put(instance.instanceId(), new Worker(Worker.State.READY));
+                    workers.put(instance.instanceId(), new Worker(Worker.State.READY, instance));
                     break;
                 case SHUTTING_DOWN:
                 case STOPPED:
@@ -271,7 +283,7 @@ public class WorkerManager {
                 case TERMINATED:
                 default:
                     // Unexpected, let's say it's pending?
-                    workers.put(instance.instanceId(), new Worker(Worker.State.PENDING));
+                    workers.put(instance.instanceId(), new Worker(Worker.State.PENDING, instance));
                     System.err.println(String.format("[%s] UNEXPECTED STATE FROM CREATED WORKER: %s",
                             WorkerManager.class.getSimpleName(), instance.state().nameAsString()));
                     break;
@@ -280,11 +292,12 @@ public class WorkerManager {
     }
 
     /**
-     * Lets safely terminate drained workers that have no active requests. Run periodically.
+     * Lets safely terminate drained workers that have no active requests. Run
+     * periodically.
      */
     public synchronized void terminateDrainedWorkers() {
         List<String> instancesToTerminate = new ArrayList<>();
-        
+
         for (String instanceId : workers.keySet()) {
             Worker w = workers.get(instanceId);
             // Only terminate if DRAINING and no active requests (complexity == 0)
@@ -307,14 +320,6 @@ public class WorkerManager {
         double totalComplexity = 0D;
         for (Worker w : workers.values()) {
             totalComplexity += w.getComplexity();
-        }
-        return totalComplexity;
-    }
-
-    public double getLambdaRoutedComplexity() {
-        double totalComplexity = 0D;
-        for (Worker w : workers.values()) {
-            totalComplexity += w.getLambdaRoutedComplexity();
         }
         return totalComplexity;
     }
