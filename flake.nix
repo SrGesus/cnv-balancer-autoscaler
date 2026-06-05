@@ -37,7 +37,8 @@
             ]);
         };
 
-	pythonEnv = pkgs.python3.withPackages (ps: with ps; [
+	      pythonEnv = pkgs.python3.withPackages (ps: with ps; [
+          aiohttp
           pandas
           requests
         ]);
@@ -48,7 +49,7 @@
             jdk11
             maven
             isolated-vscode
-	    pythonEnv
+	          pythonEnv
           ];
 
           JAVA_HOME = "${pkgs.jdk11}";
