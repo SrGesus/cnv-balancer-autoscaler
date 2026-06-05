@@ -27,7 +27,7 @@ public class Main {
         LoadBalancer loadBalancer = new LoadBalancer(pipelines, workerManager);
         AutoScaler autoScaler = new AutoScaler(workerManager);
 
-        autoScaler.scale();
+        autoScaler.setupBatchTimer();
 
         HttpServer server = HttpServer.create(new InetSocketAddress(80), 0);
         server.createContext("/", loadBalancer);
