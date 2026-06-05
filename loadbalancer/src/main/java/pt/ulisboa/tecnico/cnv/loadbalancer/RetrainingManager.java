@@ -19,7 +19,7 @@ public class RetrainingManager {
         System.out.println("Initializing ML Retraining Manager...");
 
         ParamsFactory<DnaParams> dnaFactory = DnaParams.getFactory();
-        RetrainingTask<DnaParams> dnaModelTrask = new RetrainingTask<>(activePipelines.get(dnaFactory.workload()),
+        RetrainingTask<DnaParams> dnaTask = new RetrainingTask<>(activePipelines.get(dnaFactory.workload()),
                 dnaFactory);
 
         ParamsFactory<GrayscottParams> grayScottFactory = GrayscottParams.getFactory();
@@ -30,9 +30,9 @@ public class RetrainingManager {
         RetrainingTask<FractalsParams> fractalsTask = new RetrainingTask<>(
                 activePipelines.get(fractalsFactory.workload()), fractalsFactory);
 
+        scheduler.scheduleAtFixedRate(dnaTask, 2, 5, TimeUnit.MINUTES);
         scheduler.scheduleAtFixedRate(grayscottTask, 2, 5, TimeUnit.MINUTES);
-        scheduler.scheduleAtFixedRate(grayscottTask, 2, 5, TimeUnit.MINUTES);
-        scheduler.scheduleAtFixedRate(grayscottTask, 2, 5, TimeUnit.MINUTES);
+        scheduler.scheduleAtFixedRate(fractalsTask, 2, 5, TimeUnit.MINUTES);
     }
 
     public void shutdown() {
