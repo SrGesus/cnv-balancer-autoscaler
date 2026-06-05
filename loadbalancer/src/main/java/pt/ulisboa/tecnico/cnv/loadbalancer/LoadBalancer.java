@@ -108,7 +108,7 @@ public class LoadBalancer implements HttpHandler {
             System.out.println(String.format("[%s]: %d Workers are ready", LoadBalancer.class.getSimpleName(), workerManager.getReadyWorkers().size()));
             Worker w = workerManager.getLeastBusyWorker();
 
-            if (w != null && w.getComplexity() + estimatedCost < workerManager.getMaxWorkerComplexity()) {
+            if (w != null && w.getComplexity() == 0 && w.getComplexity() + estimatedCost < workerManager.getMaxWorkerComplexity()) {
                 System.out.println(String.format("[%s]: Worker with %d complexity capacity will take this request", LoadBalancer.class.getSimpleName(), workerManager.getMaxWorkerComplexity() - w.getComplexity()));
                 w.addComplexity(estimatedCost);
                 try {
