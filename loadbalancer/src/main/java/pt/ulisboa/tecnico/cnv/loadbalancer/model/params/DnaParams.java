@@ -87,12 +87,10 @@ public class DnaParams implements Params {
         @Override
         public long complexityRegression(Map<String, Long> rawMetrics) {
             long instructions = rawMetrics.getOrDefault("ninsts", 0L);
-            long memoryAccesses = rawMetrics.getOrDefault("ninsts_memory", 0L);
 
-            // Learned regression fitting instructions and memoryaccesses to execution time
-            // (us)
-            return (long) (1.14229 * (instructions - memoryAccesses) - 42458.14672 * memoryAccesses
-                    + 39356483.7651) / 1_000L;
+            // NOTE: We could not get a reasonable regression with instructions and memory
+            // accesses, so we had to simplify
+            return (long) (1.13946902 * instructions) / 1_000L;
         }
 
         @Override
