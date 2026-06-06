@@ -145,6 +145,10 @@ public class WorkerManager {
             this.state = State.NOT_HEALTHY;
         }
 
+        public boolean isUnhealthy() {
+            return this.state == State.NOT_HEALTHY;
+        }
+
         public String getHost() {
             return instance.publicIpAddress() + ":8000";
         }

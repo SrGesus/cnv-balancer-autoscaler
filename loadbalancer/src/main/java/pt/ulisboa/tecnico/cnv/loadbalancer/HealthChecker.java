@@ -40,6 +40,10 @@ public class HealthChecker {
                     if (response.statusCode() != 200) {
                         worker.setUnhealthy();
                         System.err.println("Worker " + worker.getHost() + "has become unhealthy");
+                    } else {
+                        if (worker.isUnhealthy()) {
+                            worker.setActive();
+                        }
                     }
                 } catch (Exception e) {
                     worker.setUnhealthy();
