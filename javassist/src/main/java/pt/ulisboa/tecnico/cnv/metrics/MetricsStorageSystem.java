@@ -127,8 +127,8 @@ public class MetricsStorageSystem {
         try {
             QueryResponse response = ddb.query(request);
             for (Map<String, AttributeValue> item : response.items()) {
-                System.out.println(
-                        String.format("Read %s metric @ %s", item.get(PARTITION_KEY).s(), item.get(SORT_KEY).s()));
+                //System.out.println(
+                //        String.format("Read %s metric @ %s", item.get(PARTITION_KEY).s(), item.get(SORT_KEY).s()));
                 metrics.add(new StoredMetric<>(
                         paramsFactory.fromDDB(item.get(PARAMS).m()),
                         item.get(METRICS).m()));

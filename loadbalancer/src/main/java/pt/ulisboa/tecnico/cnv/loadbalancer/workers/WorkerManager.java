@@ -51,7 +51,7 @@ public class WorkerManager {
         return desired;
     }
 
-    public List<Worker> getReadyWorkers() {
+    public synchronized List<Worker> getReadyWorkers() {
         List<Worker> readyWorkers = new ArrayList<>(this.workers.size());
 
         for (Worker w : workers.values()) {
@@ -66,11 +66,11 @@ public class WorkerManager {
         return maxWorkerComplexity;
     }
 
-    public void addLambdaRoutedComplexity(Long complexity) {
+    public synchronized void addLambdaRoutedComplexity(Long complexity) {
         this.lambdaRoutedComplexity += complexity;
     }
 
-    public Long getLambdaRoutedComplexity() {
+    public synchronized Long getLambdaRoutedComplexity() {
         return this.lambdaRoutedComplexity;
     }
 
@@ -113,7 +113,7 @@ public class WorkerManager {
             return this.complexity;
         }
 
-        public void addComplexity(Long cost) {
+        public synchronized void addComplexity(Long cost) {
             this.complexity += cost;
         }
 
@@ -166,8 +166,6 @@ public class WorkerManager {
                 String instanceId = instance.instanceId();
                 InstanceStateName instanceState = instance.state().name();
 
-                System.out
-                        .println(String.format("[%s]: Refreshing worker state!", WorkerManager.class.getSimpleName()));
                 switch (instanceState) {
                     case PENDING:
                         if (workers.containsKey(instanceId)) {
@@ -201,8 +199,8 @@ public class WorkerManager {
                     case TERMINATED:
                         // If stopped or stopping or terminating remove from list
                         workers.remove(instanceId);
-                        System.out.println(String.format("[%s]: Worker %s is %s", WorkerManager.class.getSimpleName(),
-                                instance.privateDnsName(), instanceState.name()));
+                        // System.out.println(String.format("[%s]: Worker %s is %s", WorkerManager.class.getSimpleName(),
+                        //        instance.privateDnsName(), instanceState.name()));
                         break;
                     // Unknown
                     default:
@@ -368,7 +366,7 @@ public class WorkerManager {
         long totalComplexity = 0L;
         for (Worker w : workers.values()) {
             System.err.println(String.format("[%s] Worker %s has complexity %d",WorkerManager.class.getSimpleName(), w.instance.instanceId(), w.getComplexity()));
-            totalComplexity += w.getComplexity();
+            totalComplexity += Math.min(w.getComplexity(), maxWorkerComplexity);
         }
         System.err.println(String.format("[%s] Lambdas have complexity %d",WorkerManager.class.getSimpleName(), lambdaRoutedComplexity));
         return totalComplexity + lambdaRoutedComplexity;

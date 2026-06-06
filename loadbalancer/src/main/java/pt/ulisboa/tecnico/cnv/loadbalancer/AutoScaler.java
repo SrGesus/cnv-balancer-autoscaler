@@ -43,16 +43,16 @@ public class AutoScaler {
             int n = workerManager.getDesired();
 
             double cLambda = getLambdaCost();
-            double cEc2 = getVMCost() * v;
+            double cEc2 = getVMCost();
 
-            if (cLambda > cEc2) {
+            if (cLambda > cEc2 && totalComplexity > v * (n + 1)) {
                 System.err.println(String.format("[%s] Scaling up because %f > %f", "AutoScaler", cLambda, cEc2));
                 workerManager.scaleUp();
             } else if (totalComplexity < v * (n - 1)) {
-                System.err.println(String.format("[%s] Scaling down because %d > %d * (%d - 1)", "AutoScaler", totalComplexity, v, n));
+                System.err.println(String.format("[%s] Scaling down because %d < %d * (%d - 1)", "AutoScaler", totalComplexity, v, n));
                 workerManager.scaleDown();
             } else {
-                System.err.println(String.format("[%s] Total complexity is %d", "AutoScaler", totalComplexity));
+                System.err.println(String.format("[%s] No Action. Total complexity is %d", "AutoScaler", totalComplexity));
                 workerManager.scaleToDesired();
             }
         } catch (Exception e) {
