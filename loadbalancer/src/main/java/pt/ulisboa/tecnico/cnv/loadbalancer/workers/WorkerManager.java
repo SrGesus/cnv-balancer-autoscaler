@@ -367,8 +367,10 @@ public class WorkerManager {
     public long getTotalComplexity() {
         long totalComplexity = 0L;
         for (Worker w : workers.values()) {
+            System.err.println(String.format("[%s] Worker %s has complexity %d",WorkerManager.class.getSimpleName(), w.instance.instanceId(), w.getComplexity()));
             totalComplexity += w.getComplexity();
         }
+        System.err.println(String.format("[%s] Lambdas have complexity %d",WorkerManager.class.getSimpleName(), lambdaRoutedComplexity));
         return totalComplexity + lambdaRoutedComplexity;
     }
 

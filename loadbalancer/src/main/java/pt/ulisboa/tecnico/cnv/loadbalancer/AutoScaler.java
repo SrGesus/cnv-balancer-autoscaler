@@ -37,19 +37,22 @@ public class AutoScaler {
 
     public void scale() {
         try {
-            double cLambda = getLambdaCost();
-            double cEc2 = getVMCost();
-
             long totalComplexity = workerManager.getTotalComplexity();
 
             long v = workerManager.getMaxWorkerComplexity();
             int n = workerManager.getDesired();
 
+            double cLambda = getLambdaCost();
+            double cEc2 = getVMCost() * v;
+
             if (cLambda > cEc2) {
+                System.err.println(String.format("[%s] Scaling up because %f > %f", "AutoScaler", cLambda, cEc2));
                 workerManager.scaleUp();
-            } else if (totalComplexity > v * (n - 1)) {
+            } else if (totalComplexity < v * (n - 1)) {
+                System.err.println(String.format("[%s] Scaling down because %d > %d * (%d - 1)", "AutoScaler", totalComplexity, v, n));
                 workerManager.scaleDown();
             } else {
+                System.err.println(String.format("[%s] Total complexity is %d", "AutoScaler", totalComplexity));
                 workerManager.scaleToDesired();
             }
         } catch (Exception e) {
@@ -60,11 +63,11 @@ public class AutoScaler {
 
     public double getLambdaCost() {
         // Cλ = estimated complexity routed to lambda * lambda price
-        return (double) (workerManager.getLambdaRoutedComplexity() * LAMBDA_PRICE_PER_UNIT);
+        return (double) (workerManager.getLambdaRoutedComplexity() / 1_000_000.0* LAMBDA_PRICE_PER_UNIT);
     }
 
     public double getVMCost() {
         // Cec2 = Number of VMs * EC2 price
-        return (double) (workerManager.getReadyWorkers().size() * EC2_PRICE_PER_MINUTE);
+        return (double) (workerManager.getReadyWorkers().size() * EC2_PRICE_PER_MINUTE / 60.0);
     }
 }
