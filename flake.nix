@@ -46,13 +46,13 @@
       {
         devShells.default = pkgs.mkShell {
           packages = with pkgs; [
-            jdk11
+            jdk21
             maven
             isolated-vscode
 	          pythonEnv
           ];
 
-          JAVA_HOME = "${pkgs.jdk11}";
+          JAVA_HOME = "${pkgs.jdk21}";
           LD_LIBRARY_PATH= "${pkgs.lib.makeLibraryPath (with pkgs; [
             llvmPackages.openmp
             libgcc.lib
